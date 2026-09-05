@@ -1,0 +1,212 @@
+# 🏦 Bank Marketing Campaign Prediction
+
+A machine learning project that predicts whether a customer will subscribe to a **term deposit** (`yes` / `no`) using a **Random Forest classifier** — built in two versions: a beginner-friendly baseline and an improved production-ready model.
+
+---
+
+## 📁 Project Structure
+
+```
+bank-marketing-prediction/
+│
+├── bank.csv                  # Raw dataset
+├── baseline_model.py         # Beginner-friendly Random Forest (One-Hot Encoding)
+├── improved_model.py         # Improved model with feature engineering & tuning
+├── bank_rf_results.png       # Output plots (confusion matrix, feature importance, PR curve)
+└── README.md                 # This file
+```
+
+---
+
+## 🎯 Problem Statement
+
+A bank runs phone-based marketing campaigns to sell term deposits. The goal is to predict — based on customer and campaign data — whether a customer will subscribe (`yes`) or not (`no`).
+
+This is a **binary classification** problem.
+
+---
+
+## 📊 Dataset
+
+**File:** `bank.csv`  
+**Source:** UCI Bank Marketing Dataset  
+**Size:** ~11,000 rows × 17 columns
+
+### Key Columns
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `age` | numeric | Customer age |
+| `job` | categorical | Type of job |
+| `marital` | categorical | Marital status |
+| `education` | categorical | Education level |
+| `balance` | numeric | Average yearly balance (€) |
+| `duration` | numeric | Last contact duration (seconds) |
+| `campaign` | numeric | Number of contacts this campaign |
+| `pdays` | numeric | Days since last contact (-1 = never) |
+| `previous` | numeric | Contacts before this campaign |
+| `deposit` | **target** | Subscribed? `yes` / `no` |
+
+---
+
+## 🚀 How to Run
+
+### 1. Install dependencies
+```bash
+pip install pandas numpy matplotlib seaborn scikit-learn scipy
+```
+
+### 2. Add the dataset
+Place `bank.csv` in the project root (or `/content/` if using Google Colab).
+
+### 3. Run the baseline model
+```bash
+python baseline_model.py
+```
+
+### 4. Run the improved model
+```bash
+python improved_model.py
+```
+
+---
+
+## 🔄 Two Model Versions
+
+### Version 1 — Baseline (`baseline_model.py`)
+A beginner-friendly starting point with clear comments explaining every step.
+
+| Feature | Detail |
+|---------|--------|
+| Encoding | One-Hot Encoding (`pd.get_dummies`) |
+| Model | `RandomForestClassifier` (fixed params) |
+| Target encoding | `LabelEncoder` |
+| Evaluation | Accuracy, classification report, confusion matrix |
+
+### Version 2 — Improved (`improved_model.py`)
+A production-ready upgrade with multiple enhancements.
+
+| Feature | Detail |
+|---------|--------|
+| Encoding | `OrdinalEncoder` (no data leakage) |
+| Feature engineering | 4 new features added |
+| Class imbalance | `class_weight='balanced'` |
+| Hyperparameter tuning | `RandomizedSearchCV` (60 combos, 5-fold CV) |
+| Threshold tuning | Optimal decision threshold via PR curve |
+| Evaluation | Accuracy, ROC-AUC, PR-AUC, F1-score |
+
+---
+
+## 🔧 Feature Engineering (Improved Model)
+
+Four new features are created before training:
+
+| New Feature | Formula | Meaning |
+|-------------|---------|---------|
+| `balance_per_age` | `balance / (age + 1)` | Wealth relative to age |
+| `contact_intensity` | `campaign × duration` | How hard we pushed the customer |
+| `was_contacted_before` | `previous > 0` | Had any prior contact? (0/1) |
+| `pdays_bin` | bucketed `pdays` | Time since last contact (5 buckets) |
+
+---
+
+## 📈 Model Pipeline
+
+```
+Raw CSV Data
+     │
+     ▼
+Feature Engineering  →  4 new columns added
+     │
+     ▼
+Encode Categoricals  →  OrdinalEncoder (no leakage)
+     │
+     ▼
+Train / Test Split   →  80% train | 20% test | stratified
+     │
+     ▼
+Hyperparameter Search → RandomizedSearchCV (F1 scoring, 5-fold CV)
+     │
+     ▼
+Threshold Tuning     →  Best cutoff from Precision-Recall curve
+     │
+     ▼
+Evaluation           →  Accuracy · ROC-AUC · PR-AUC · F1
+```
+
+---
+
+## 📉 Evaluation Metrics
+
+| Metric | What it measures |
+|--------|-----------------|
+| **Accuracy** | % of total correct predictions |
+| **Precision** | Of predicted "yes", how many were truly "yes"? |
+| **Recall** | Of actual "yes", how many did we catch? |
+| **F1-Score** | Harmonic mean of Precision & Recall |
+| **ROC-AUC** | Model's ability to rank positives above negatives |
+| **PR-AUC** | Precision-Recall area — best for imbalanced data |
+
+> ⚠️ **Do not rely on Accuracy alone** when classes are imbalanced. F1-Score and PR-AUC are more informative.
+
+---
+
+## 📊 Output Plots
+
+Running the improved model generates **`bank_rf_results.png`** with three charts side by side:
+
+1. **Confusion Matrix** — true/false positives and negatives at the optimal threshold  
+2. **Top 12 Feature Importances** — which columns the model relied on most  
+3. **Precision-Recall Curve** — trade-off between precision and recall across thresholds
+
+---
+
+## ⚙️ Hyperparameters (Baseline)
+
+```python
+RandomForestClassifier(
+    n_estimators      = 300,   # number of trees
+    min_samples_split = 10,    # min samples to split a node
+    min_samples_leaf  = 2,     # min samples per leaf
+    max_features      = 0.5,   # fraction of features per split
+    max_depth         = 20,    # max tree depth
+    bootstrap         = True,  # use bootstrap sampling
+    random_state      = 42,
+)
+```
+
+The improved model finds optimal values for all of these automatically via `RandomizedSearchCV`.
+
+---
+
+## 💡 Key Concepts Explained
+
+**Random Forest** — An ensemble of many Decision Trees. Each tree is trained on a random data subset, and the final prediction is the majority vote across all trees.
+
+**One-Hot Encoding** — Converts text categories into binary columns (e.g., `job_admin`, `job_technician`). Avoids the false numeric ordering that Label Encoding creates.
+
+**Stratified Split** — Ensures the yes/no class ratio is the same in both train and test sets.
+
+**Threshold Tuning** — Instead of using the default 0.5 cutoff, we find the probability threshold that maximises F1-score on the training set.
+
+**PR-AUC** — Area under the Precision-Recall curve. More informative than ROC-AUC when one class is much rarer than the other.
+
+---
+
+## 🛠️ Requirements
+
+```
+python     >= 3.8
+pandas     >= 1.3
+numpy      >= 1.21
+scikit-learn >= 1.0
+matplotlib >= 3.4
+seaborn    >= 0.11
+scipy      >= 1.7
+```
+
+---
+
+## 📄 License
+
+This project is for educational purposes. The dataset is from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/ml/datasets/Bank+Marketing).
