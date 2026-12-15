@@ -2,11 +2,15 @@
 
 Rank leads before a call and explore how many historical subscribers appear in a limited outreach list.
 
-[Open the live predictor](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/)
+[Launch the full Streamlit app](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/app/) · [Quick predictor](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/)
 
-GitHub Pages runs a single-profile version of the fitted model locally in your browser. The full Streamlit app adds batch scoring, explanations and chat.
+The hosted app runs Streamlit in your browser using Stlite. The first visit downloads the Python runtime. For a quick demo, choose **Rank leads** and **Try the sample CSV** or upload [these three example customers](new_customers.csv). Select a rank to inspect its score and download the results. Use anonymous data.
 
-## Generative AI
+**Ask AI** answers benchmark questions immediately using keyword matching. Try "Top leads ka conversion kitna hai?" The separate **AI chat** button runs Qwen2.5 0.5B Instruct via Transformers.js on your device. It downloads several hundred MB from Hugging Face on first use, may be slow on mobile and can make mistakes. It has benchmark context only and cannot read your uploaded customer rows. No API key or local installation is required.
+
+To update the browser app after training, run the web export and parity checks below, then run `py build_browser.py` and commit the regenerated docs/app files.
+
+## Local generative AI with Ollama
 
 Install Ollama, start it and run `ollama pull qwen2.5:1.5b`. In the Streamlit Ask AI tab choose Generative chat. Set OLLAMA_MODEL to change the model or OLLAMA_URL to choose a trusted server. The assistant sends recent chat and aggregate test statistics, never the uploaded CSV. Verify generated answers against the report. Quick lookup works without a model server.
 
@@ -104,4 +108,3 @@ The dataset includes `duration`, the length of the current call. That value is a
 | [`bank.csv`](bank.csv) | Campaign records used by both entry points. |
 
 Dataset reference: [UCI Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing).
-

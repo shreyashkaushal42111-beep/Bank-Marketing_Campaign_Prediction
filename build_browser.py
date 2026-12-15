@@ -4,6 +4,8 @@ import pandas as pd
 from campaign import evaluate
 d=Path("docs/app")
 data=pd.read_csv("bank.csv")
+(d/"bank.csv").write_bytes(Path("bank.csv").read_bytes())
+(d/"model.json").write_bytes(Path("docs/model.json").read_bytes())
 _,winner,scores,metrics,ranks,effects=evaluate(data)
 (d/"report.json").write_text(json.dumps([winner,scores,metrics,ranks.to_dict("list"),effects.to_dict()]))
 (d/"new_customers.csv").write_bytes(Path("new_customers.csv").read_bytes())
@@ -34,4 +36,5 @@ s=s[:s.index("    mode = st.radio")]+"""
 """ +s[s.index("with upload:"):]
 s=s.replace("if file:",'if file or st.checkbox("Try the sample CSV"):\n        if not file: file="new_customers.csv"')
 (d/"lab.py").write_text(s,encoding="utf8")
+
 
