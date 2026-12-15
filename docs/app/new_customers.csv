@@ -1,0 +1,4 @@
+customer_id,age,balance,pdays,previous,job,marital,education,default,housing,loan,poutcome
+C101,36,7843,-1,0,technician,single,secondary,no,yes,no,unknown
+C102,51,12641,123,2,management,married,tertiary,no,no,no,success
+C103,29,932,-1,0,designer,single,tertiary,no,no,yes,unknown

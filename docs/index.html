@@ -6,7 +6,7 @@
 </style>
 <main>
 <header><b>◒ CAMPAIGN LAB</b><a href="https://github.com/shreyashkaushal42111-beep/Bank-Marketing_Campaign_Prediction">View on GitHub ↗</a></header>
-<h1>Term deposit predictor</h1>
+<p><a href="./app/">Open full Streamlit app · Upload CSV and chat →</a></p><h1>Term deposit predictor</h1>
 <p>Change a customer profile to see the pre-call score update instantly. All calculations stay in your browser.</p>
 <section><form id="profile"></form>
 <aside><b>SUBSCRIPTION SCORE</b><output id="result" aria-live="polite">Loading…</output>
@@ -14,7 +14,7 @@
 <p id="compare"></p><hr>
 <p>Use this score to compare profiles. It reflects a historical sample and may differ from live conversion rates.</p>
 <small>Gradient boosting · 100 trees<br>Test ROC AUC &nbsp; 0.727 · 2,233 test rows</small></aside></section>
-<footer>Use −1 for days since contact if the customer has never been contacted. For batch scoring and AI chat, use the Streamlit app linked on GitHub.</footer>
+<footer>Use −1 for days since contact if the customer has never been contacted. For batch scoring and AI chat, use the full Streamlit app linked above.</footer>
 </main>
 <script src="predict.js"></script>
 <script>
@@ -39,3 +39,4 @@ form.insertAdjacentHTML("beforeend",'<button type="reset">Reset example</button>
 form.oninput=update;form.onreset=()=>setTimeout(update,0);form.onsubmit=e=>e.preventDefault();update();
 }).catch(()=>out.textContent="Reload page");
 </script></html>
+
