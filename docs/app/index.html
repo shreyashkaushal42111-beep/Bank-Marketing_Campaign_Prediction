@@ -26,22 +26,14 @@ mount({entrypoint:"lab.py",files},document.getElementById("root"));
 <script type="module">
 const $=s=>document.querySelector(s), dialog=$("#chat"),form=$("#ask"),log=$("#log");
 $("#openAI").onclick=()=>dialog.showModal();$("#closeAI").onclick=()=>dialog.close();
-let bot,history=[{role:"system",content:"You explain a bank campaign model. Reply briefly. Historical gradient boosting test: 2233 rows, ROC AUC 0.727, overall subscription 47.4%, top fifth 83%, lift 1.75. Top features: previous campaign outcome, age, housing loan. You cannot see uploaded records. Do not invent statistics."}];
-form.onsubmit=async e=>{
+let worker;form.onsubmit=async e=>{
  e.preventDefault();const input=form.querySelector("input"),q=input.value.trim();if(!q||input.disabled)return;
  input.disabled=true;input.value="";const line=document.createElement("p");log.append(line);
  const show=t=>{line.textContent="You · "+q+"\n"+t;log.scrollTop=log.scrollHeight};
- try{
- if(!bot){
- show("Loading the language model…");
- const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
- env.allowLocalModels=false;
- bot=await pipeline("text-generation","onnx-community/Qwen2.5-0.5B-Instruct",{device:"wasm",dtype:"q4",progress_callback:p=>{if(p.status==="progress")show("Loading "+p.file+" "+Math.round(p.progress)+"%")}})
- }
- show("Generating…");const msg={role:"user",content:q};
- const res=await bot([history[0],...history.slice(1).slice(-4),msg],{max_new_tokens:110,do_sample:false});
- const reply=res[0].generated_text.at(-1);show(reply.content);history.push(msg,reply);
- }catch(err){show("Model unavailable. Use Ask AI inside the app for instant campaign answers. "+err.message)}
- finally{input.disabled=false;input.focus()}
+ const finish=()=>{input.disabled=false;if(dialog.open)input.focus()};
+ if(!worker)worker=new Worker("chat-worker.js",{type:"module"});
+ worker.onmessage=({data})=>data.done?finish():show(data.text);
+ worker.onerror=()=>{worker.terminate();worker=null;show("Could not load model. Use the Ask AI tab.");finish()};
+ show("Starting assistant…");worker.postMessage(q);
 };
 </script></body></html>
