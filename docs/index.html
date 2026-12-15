@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campaign Lab · Deposit predictor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6ef;color:#143e39;font:16px/1.5 system-ui}main{max-width:1080px;margin:auto;padding:4vw}header,section{display:flex;justify-content:space-between;gap:24px}header{border-bottom:1px solid #cad5ca;padding-bottom:20px}a{color:inherit}b{letter-spacing:.08em}h1{font:normal clamp(36px,5vw,64px)/1 Georgia;margin:48px 0 12px;letter-spacing:-.04em}p{margin:0 0 28px}form,aside{padding:28px;border-radius:20px}form{background:white;display:grid;grid-template-columns:1fr 1fr;gap:16px;width:62%}label,small{font-size:14px}input,select,button{display:block;width:100%;padding:10px;font:inherit;color:inherit;border:1px solid #cad5ca;border-radius:8px;background:white;margin-top:5px}button{cursor:pointer;background:#d6f799;border:0;font-weight:650;align-self:end}aside{background:#103f39;color:#edf6ec;flex:1}output{display:block;font:normal 68px Georgia;color:#d6f799;margin:22px 0}hr{border:0;border-top:1px solid #ffffff40;margin:26px 0}progress{width:100%;accent-color:#d6f799;margin-bottom:20px}footer{margin:22px 0;color:#446660} @media(max-width:760px){section{flex-direction:column}form{width:100%;padding:16px;gap:10px}label{min-width:0}main{padding:18px}aside{order:-1}output{font-size:46px;margin:8px 0}aside p{margin:0}hr{margin:14px 0}}
+</style>
+<main>
+<header><b>◒ CAMPAIGN LAB</b><a href="https://github.com/shreyashkaushal42111-beep/Bank-Marketing_Campaign_Prediction">View on GitHub ↗</a></header>
+<h1>Term deposit predictor</h1>
+<p>Change a customer profile to see the pre-call score update instantly. All calculations stay in your browser.</p>
+<section><form id="profile"></form>
+<aside><b>SUBSCRIPTION SCORE</b><output id="result" aria-live="polite">Loading…</output>
+<progress id="bar" max="1" value="0"></progress>
+<p id="compare"></p><hr>
+<p>Use this score to compare profiles. It reflects a historical sample and may differ from live conversion rates.</p>
+<small>Gradient boosting · 100 trees<br>Test ROC AUC &nbsp; 0.727 · 2,233 test rows</small></aside></section>
+<footer>Use −1 for days since contact if the customer has never been contacted. For batch scoring and AI chat, use the Streamlit app linked on GitHub.</footer>
+</main>
+<script src="predict.js"></script>
+<script>
+const form=document.querySelector("form"), out=document.querySelector("output"), meter=document.querySelector("progress"), note=document.querySelector("#compare");
+fetch("model.json").then(r=>r.json()).then(m=>{
+const defaults=[36,7843,-1,0,"technician","single","secondary","no","yes","no","unknown"];
+const labels=["Age","Balance","Days since contact","Previous contacts","Job","Marital status","Education","Credit default","Housing loan","Personal loan","Previous outcome"];
+[...m.num,...Object.keys(m.cat)].forEach((key,i)=>{
+ const label=document.createElement("label"), el=document.createElement(m.cat[key]?"select":"input");
+ label.textContent=labels[i];el.name=key;
+ if(m.cat[key]) for(const v of m.cat[key]) el.add(new Option(v,v,false,v===defaults[i]));
+ else {el.type="number";el.required=true;el.defaultValue=defaults[i];if(i!==1)el.min=[1,0,-1,0][i]}
+ label.append(el);form.append(label)
+});
+function update(){
+ if(!form.checkValidity()){out.textContent="—";meter.value=0;note.textContent="Check numeric inputs.";return}
+ const score=predict(m,Object.fromEntries(new FormData(form))), diff=100*score-47.38;
+ out.textContent=(100*score).toFixed(1)+"%";meter.value=score;
+ note.textContent=Math.abs(diff).toFixed(1)+" percentage points "+(diff>=0?"above":"below")+" the 47.4% historical test rate.";
+}
+form.insertAdjacentHTML("beforeend",'<button type="reset">Reset example</button>');
+form.oninput=update;form.onreset=()=>setTimeout(update,0);form.onsubmit=e=>e.preventDefault();update();
+}).catch(()=>out.textContent="Reload page");
+</script></html>

@@ -12,4 +12,5 @@ jobs:
       - run: |
           docker run --rm campaign python -c "from streamlit.testing.v1 import AppTest; a=AppTest.from_file('lab.py',default_timeout=120).run(); assert not a.exception, a.exception"
           docker run -d -p 127.0.0.1:8501:8501 campaign
-          curl --retry 10 --retry-connrefused --retry-delay 2 -fsS http://localhost:8501/_stcore/health
+          curl --retry 10 --retry-all-errors --retry-delay 2 -fsS http://localhost:8501/_stcore/health
+

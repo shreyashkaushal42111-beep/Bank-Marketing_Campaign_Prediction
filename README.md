@@ -2,6 +2,27 @@
 
 Rank leads before a call and explore how many historical subscribers appear in a limited outreach list.
 
+[Open the live predictor](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/)
+
+GitHub Pages runs a single-profile version of the fitted model locally in your browser. The full Streamlit app adds batch scoring, explanations and chat.
+
+## Generative AI
+
+Install Ollama, start it and run `ollama pull qwen2.5:1.5b`. In the Streamlit Ask AI tab choose Generative chat. Set OLLAMA_MODEL to change the model or OLLAMA_URL to choose a trusted server. The assistant sends recent chat and aggregate test statistics, never the uploaded CSV. Verify generated answers against the report. Quick lookup works without a model server.
+
+## Docker
+
+Run `docker build -t campaign .` then `docker run --rm -p 127.0.0.1:8501:8501 --add-host=host.docker.internal:host-gateway -e OLLAMA_URL=http://host.docker.internal:11434 campaign`. Open http://localhost:8501. Chat requires a reachable host Ollama server.
+
+## MLflow experiments
+
+Install `py -m pip install -r requirements-tracking.txt`, run `py track.py` and start `mlflow ui --backend-store-uri sqlite:///campaign.db` in the same directory. Open http://localhost:5000. Runs record the split, winning model, validation scores, test metrics and lift. Set MLFLOW_TRACKING_URI to use an alternate store.
+
+## Verify the web model
+
+Run `py export_web.py --check` followed by `node check_web.cjs` before publishing a changed model. The exporter reads scikit-learn 1.9 histogram tree internals. The parity test checks every bank.csv row against Python predictions.
+
+
 ## Run locally
 
 From the extracted project folder with Python 3.13, run
@@ -83,3 +104,4 @@ The dataset includes `duration`, the length of the current call. That value is a
 | [`bank.csv`](bank.csv) | Campaign records used by both entry points. |
 
 Dataset reference: [UCI Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing).
+

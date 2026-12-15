@@ -2,3 +2,7 @@ __pycache__/
 *.py[cod]
 .venv/
 .streamlit/secrets.toml
+campaign.db*
+mlruns/
+mlartifacts/
+expected.json
