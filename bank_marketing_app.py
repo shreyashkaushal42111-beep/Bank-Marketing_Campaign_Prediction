@@ -681,7 +681,7 @@ def load_and_train():
     # ── One-Hot Encode all text columns ──────────────────────
     # Creates binary (0/1) columns per category value.
     # drop_first=True avoids the dummy variable trap.
-    text_cols = X.select_dtypes(include="object").columns.tolist()
+    text_cols = X.select_dtypes(include=["object", "string"]).columns.tolist()
     X_enc = pd.get_dummies(X, columns=text_cols, drop_first=True)
 
     # Store the exact column list so prediction rows can be aligned
@@ -766,12 +766,9 @@ def predict_customer(inputs, model, target_enc, ohe_columns, text_cols):
     # Build a single-row DataFrame from the sidebar inputs
     row = pd.DataFrame([inputs])
 
-    # Apply the same One-Hot Encoding used during training
-    row_enc = pd.get_dummies(row, columns=text_cols, drop_first=True)
-
-    # Align to training columns:
-    #   - add any missing OHE columns (category not present in this row) as 0
-    #   - drop any extra columns (shouldn't happen, but safe guard)
+    # A single row has only one value per category. Keep it here and let
+    # the training columns determine which reference categories to omit.
+    row_enc = pd.get_dummies(row, columns=text_cols)
     row_enc = row_enc.reindex(columns=ohe_columns, fill_value=0)
 
     pred       = model.predict(row_enc)[0]
