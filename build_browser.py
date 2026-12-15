@@ -27,7 +27,7 @@ s=s[:s.index("        mode = st.radio")]+"""
             messages.clear()
         for role,text in messages:
             st.chat_message(role).text(text)
-        q=st.chat_input("Top leads ka conversion kitna hai?")
+        q=st.chat_input("What is the conversion rate?")
         if q:
             result=answer(q,ranks,pct,effects,metrics,winner)
             st.chat_message("user").text(q)
@@ -35,4 +35,4 @@ s=s[:s.index("        mode = st.radio")]+"""
             messages.extend([("user",q),("assistant",result)])
 """ +s[s.index("with audit:"):]
 (d/"lab.py").write_text(s,encoding="utf8")
-(d/"csv_chat.py").write_bytes(Path("csv_chat.py").read_bytes())
+(d/"analysis_engine.py").write_bytes(Path("analysis_engine.py").read_bytes())

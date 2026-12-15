@@ -6,9 +6,9 @@ Rank leads before a call and explore how many historical subscribers appear in a
 
 The hosted app runs Streamlit in your browser using Stlite. The first visit downloads the Python runtime. For a quick demo, choose **Rank leads** and **Try the sample CSV** or upload [these three example customers](new_customers.csv). Select a rank to inspect its score and download the results. Use anonymous data.
 
-**Upload a customer CSV in Rank leads, then open Ask AI or AI chat.** Both use the active file for calculations. Try “Top 3 by score”, “average balance by job”, “age 40 se zyada kitne customers”, “C102 ka score”, or “actual conversion”. The last question needs deposit labels. Chat resets when you replace or remove the file. Results count rows. Rankings show up to 50 entries. Use anonymized IDs. CSV questions use a limited parser and do not send records to a language model.
+**Upload a CSV in Rank leads and choose Ask AI → Open CSV assistant.** Ask in English, Hindi or Hinglish. The browser runs Qwen2.5 0.5B Instruct to translate the question into a read-only SQLite query. It uses the current column names, low-cardinality examples and previous calculation. The interface and result labels are in English. Original data values retain their spelling. Inspect the calculation for interpretation errors. Up to 50 output rows are shown. This works with other tables too, while scoring still requires the bank features.
 
-Without a file, **Ask AI** answers benchmark questions immediately using keyword matching. Try "Top leads ka conversion kitna hai?" The separate **AI chat** button runs Qwen2.5 0.5B Instruct via Transformers.js on your device. It downloads several hundred MB from Hugging Face on first use, may be slow on mobile and can make mistakes. It has benchmark context only and cannot read your uploaded customer rows. No API key or local installation is required.
+The first question downloads several hundred MB. Rows stay on the device in the hosted app. Replacing or removing the upload resets the conversation. Without a file the assistant uses historical benchmark context. Use anonymized data.
 
 To update the browser app after training, run the web export and parity checks below, then run `py build_browser.py` and commit the regenerated docs/app files.
 

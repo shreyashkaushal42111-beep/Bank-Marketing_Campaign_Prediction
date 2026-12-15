@@ -62,20 +62,27 @@ with single:
             show_explanation(result.iloc[0])
         except ValueError as error:
             st.error(str(error))
-from csv_chat import reply, connect_browser
+from analysis_engine import prepare, connect_browser, local_answer
 from hashlib import sha256
 current = None
 filename = ""
 with upload:
-    st.write("Upload new customers. Optional deposit labels (yes/no) enable evaluation. Include all 11 features shown in the example. Use anonymous IDs.")
+    st.write("Upload any CSV for analysis. For lead scoring, use the example columns. Optional deposit labels (yes/no) enable evaluation. Use anonymous IDs.")
     st.download_button("Download example CSV", open("new_customers.csv","rb").read(), "example.csv")
     file = st.file_uploader("Customer CSV", type="csv")
     if file or st.checkbox("Try the sample CSV"):
         if not file:
             file = "new_customers.csv"
         try:
-            df, unusual = score(pd.read_csv(file, sep=None, engine="python", dtype=str), model, data)
-            current = df
+            raw = pd.read_csv(file, sep=None, engine="python", dtype=str)
+            current = prepare(raw)
+            filename = getattr(file,"name","new_customers.csv")
+            if not set(FEATURES).issubset({c.lower() for c in current.columns}):
+                st.success(f"Ready for Ask AI · {len(current)} rows")
+                st.dataframe(current.head(100))
+                raise ValueError("Lead scoring requires the example columns. You can still ask questions about this file.")
+            df, unusual = score(raw, model, data)
+            current = prepare(df.sort_index())
             filename = getattr(file,"name","new_customers.csv")
             st.success("Ready for Ask AI · " + str(len(df)) + " rows")
             if unusual:
@@ -101,32 +108,42 @@ with upload:
 source = ""
 if current is not None:
     source = filename + " · " + str(len(current)) + " rows · " + sha256(current.to_csv(index=False).encode()).hexdigest()[:12]
-connect_browser(current, source)
+bridge = connect_browser(current, source)
 if st.session_state.get("csv_source") != source:
     st.session_state.update(csv_source=source, csv_history=[], history=[], messages=[])
 if current is not None:
     with chat:
         st.subheader("Ask your CSV")
         st.text(source)
-        st.caption("Try Top 3 by score, average balance by job, age > 40 count, or a customer ID. Answers use your current file.")
-        messages=st.session_state.csv_history
-        if st.button("Clear CSV chat"):
-            messages.clear()
-        for role,text in messages:
-            st.chat_message(role).text(text)
-        question=st.chat_input("Meri CSV mein kitne customers hain?",key="csv_question",max_chars=350)
-        if question:
-            result=reply(current,question)
-            st.chat_message("user").text(question)
-            st.chat_message("assistant").text(result)
-            messages.extend([("user",question),("assistant",result)])
+        st.caption("Ask in English, Hindi or Hinglish. Answers are in English. Verify the calculation before using a result.")
+        st.text("Columns · " + ", ".join(current.columns))
+        if bridge is not None:
+            if st.button("Open CSV assistant", type="primary"):
+                bridge.postMessage('{"open":true}')
+            st.caption("The first question downloads the language model. Your data stays in this browser.")
+        else:
+            st.caption("Uses Ollama. The configured server receives column names, category examples and recent conversation.")
+            messages=st.session_state.csv_history
+            if st.button("Clear CSV chat"):
+                messages.clear()
+            for role,text in messages:
+                st.chat_message(role).text(text)
+            question=st.chat_input("What would you like to know about your file?",key="csv_question",max_chars=600)
+            if question:
+                try:
+                    result=local_answer(current,question,messages)
+                except Exception:
+                    result="I could not verify an answer. Check that Ollama is running and mention the relevant columns."
+                st.chat_message("user").text(question)
+                st.chat_message("assistant").text(result)
+                messages.extend([("user",question),("assistant",result)])
 else:
     with chat:
         st.subheader("Ask about the historical test set")
         st.caption(f"Historical benchmark • uses the {pct}% outreach budget. Ask about conversion, lift, important features or model performance.")
         mode = st.radio("Answer mode", ["Quick lookup", "Generative chat (Ollama)"], horizontal=True)
         if mode == "Quick lookup":
-            q = st.text_input("Question", placeholder="Top leads ka conversion kitna hai?")
+            q = st.text_input("Question", placeholder="How many top leads subscribed?")
             if q.strip():
                 st.write(answer(q,ranks,pct,effects,metrics,winner))
         else:

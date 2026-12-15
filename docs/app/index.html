@@ -5,58 +5,72 @@
 #openAI,dialog button{background:#075c50;color:white;border:0;border-radius:20px;padding:12px 20px;cursor:pointer;font:600 15px system-ui}
 #openAI{position:fixed;right:16px;bottom:12px;z-index:99999}
 dialog{width:min(450px,85vw);border:1px solid #ddd;border-radius:18px;padding:24px;font:16px/1.5 system-ui;color:#132e29}dialog::backdrop{background:#102e2955}
-dialog input{width:95%;padding:10px;border:1px solid #bbb;border-radius:8px;margin:12px 0}#log{white-space:pre-wrap;max-height:38vh;overflow:auto}#loading{padding:6vw;font:18px system-ui}
+dialog input{width:95%;padding:10px;border:1px solid #bbb;border-radius:8px;margin:12px 0}#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:38vh;overflow:auto}#loading{padding:6vw;font:18px system-ui}
 </style></head><body>
 <div id="root"><div id="loading">Loading Campaign Lab… The first visit downloads Python and Streamlit. Please keep this tab open.</div></div>
 <button id="openAI">AI chat</button>
-<dialog id="chat"><button style="float:right" id="closeAI">Close</button><h2>Campaign assistant</h2>
+<dialog id="chat"><button style="float:right" id="closeAI">Close</button><button id="clear">Clear chat</button><h2>Campaign assistant</h2>
 <p id="context">Ask about the model and historical results. First message downloads Qwen 0.5B (several hundred MB). Runs on this device. Check answers against the report.</p>
 <div id="log" aria-live="polite"></div>
-<form id="ask"><input required maxlength="350" placeholder="What does lift mean?" aria-label="Ask AI"><button>Send</button></form></dialog>
+<form id="ask"><input required maxlength="600" placeholder="What does lift mean?" aria-label="Ask AI"><button>Send</button></form></dialog>
 <script>window.csvChannel=crypto.randomUUID()</script>
 <script type="module">
 try{
 const {mount}=await import("https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.js");
 const files={"channel.txt":window.csvChannel};
-await Promise.all(["csv_chat.py","lab.py","campaign.py","intelligence.py","model.json","report.json","bank.csv","new_customers.csv"].map(async f=>{
+await Promise.all(["analysis_engine.py","lab.py","campaign.py","intelligence.py","model.json","report.json","bank.csv","new_customers.csv"].map(async f=>{
  const r=await fetch(f,{cache:"no-store"});if(!r.ok)throw Error(f);files[f]=await r.text();
 }));
-mount({entrypoint:"lab.py",files},document.getElementById("root"));
+mount({requirements:["sqlite3"],entrypoint:"lab.py",files},document.getElementById("root"));
 }catch(e){document.getElementById("root").textContent="Could not load Streamlit. Please reload. "+e}
 </script>
 <script type="module">
 const $=s=>document.querySelector(s), dialog=$("#chat"),form=$("#ask"),log=$("#log");
 $("#openAI").onclick=()=>dialog.showModal();$("#closeAI").onclick=()=>dialog.close();
-let worker,source="",pending;
+let worker,source="",schema="",pending=null;
 const channel=new BroadcastChannel(window.csvChannel),context=$("#context"),initial=context.textContent;
+function reset(){
+ log.replaceChildren();
+ if(worker)worker.terminate();
+ worker=null;pending=null;
+ form.querySelector("input").disabled=false;
+}
+$("#clear").onclick=reset;
 channel.onmessage=({data})=>{
- if(data.startsWith("source:")){
-   const next=data.slice(7);
-   if(next!==source){
-     source=next;log.replaceChildren();pending=null;
-     if(worker){worker.terminate();worker=null}
-     form.querySelector("input").disabled=false;
-     form.querySelector("input").placeholder=source?"Top 3 by score":"What does lift mean?";
-     context.textContent=source?"Your CSV · "+source+" — Ask for counts, averages, groups or a customer ID. Answers are calculated from your rows.":initial;
+ const event=JSON.parse(data);
+ if(event.open){if(!dialog.open)dialog.showModal();return}
+ if("schema" in event){
+   if(event.source!==source){
+     reset();source=event.source;schema=event.schema;
+     form.querySelector("input").placeholder=source?"Ask a question about your data":"What does lift mean?";
+     context.textContent=source?"Your CSV · "+source+" — Ask in English, Hindi or Hinglish. Results are in English. Check the calculation below each result. First use downloads the model.":initial;
    }
- }else if(pending && data.startsWith("reply:")){pending(data.slice(6));pending=null}
+ }else if(pending && event.source===source && event.id===pending.id){
+   if(event.error && !pending.retried){
+     pending.retried=true;
+     worker.postMessage({schema,q:pending.q,repair:event.error});
+   }else pending.finish(event.answer||"I could not verify a calculation. Please specify the columns or clarify your question.");
+ }
 };
-form.onsubmit=async e=>{
+form.onsubmit=e=>{
  e.preventDefault();const input=form.querySelector("input"),q=input.value.trim();if(!q||input.disabled)return;
  input.disabled=true;input.value="";const line=document.createElement("p");log.append(line);
  const show=t=>{line.textContent="You · "+q+"\n"+t;log.scrollTop=log.scrollHeight};
- const finish=()=>{input.disabled=false;if(dialog.open)input.focus()};
- if(source){
-    show("Checking your CSV…");
-    const respond=text=>{show(text);finish()};pending=respond;
-    channel.postMessage(q);
-    setTimeout(()=>{if(pending===respond){pending=null;respond("Please retry in the Ask AI tab.")}},12000);
-    return;
- }
- if(!worker)worker=new Worker("chat-worker.js",{type:"module"});
- worker.onmessage=({data})=>data.done?finish():show(data.text);
- worker.onerror=()=>{worker.terminate();worker=null;show("Could not load model. Use the Ask AI tab.");finish()};
- show("Starting assistant…");worker.postMessage(q);
+ const finish=text=>{show(text);pending=null;input.disabled=false;if(dialog.open)input.focus()};
+ const id=crypto.randomUUID();
+ pending={id,q,finish};
+ if(!worker)worker=new Worker("analyst.js",{type:"module"});
+ worker.onmessage=({data})=>{
+   if(pending?.id!==id)return;
+   if("sql" in data){
+     show("Checking the calculation…");
+     channel.postMessage(JSON.stringify({source,id,sql:data.sql}));
+     setTimeout(()=>{if(pending?.id===id&&!pending.retried)finish("Please reopen Ask AI and retry.")},15000);
+   }else if(data.answer)finish(data.answer);
+   else show(data.text)
+ };
+ worker.onerror=()=>{worker.terminate();worker=null;finish("Could not load the model. Reload to try again.")};
+ show("Starting assistant…");worker.postMessage({q,schema});
 };
 </script></body></html>
 

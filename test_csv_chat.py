@@ -1,18 +1,21 @@
 import unittest
 import pandas as pd
-from csv_chat import reply
+from analysis_engine import prepare, schema, execute
 
-class CSVChatTests(unittest.TestCase):
-    def test_two_files(self):
-        first=pd.read_csv("new_customers.csv").assign(model_score=[.4,.87,.43])
-        second=first.iloc[:1].assign(balance=900,deposit="yes")
-        self.assertIn("3 rows",reply(first,"kitne customers hain?"))
-        self.assertIn("7,138.67",reply(first,"average balance"))
-        self.assertIn("900",reply(second,"average balance"))
-        self.assertIn("C102",reply(first,"Top 1 customer"))
-        self.assertIn("87.0%",reply(first,"C102 ka score"))
-        self.assertIn("1 rows",reply(first,"age 40 se zyada kitne"))
-        self.assertIn("management: 12,641",reply(first,"job wise average balance"))
-        self.assertIn("deposit column",reply(first,"conversion rate"))
-        self.assertIn("100.0%",reply(second,"conversion rate"))
-        self.assertIn("1 rows",reply(first,"score > 80% count"))
+
+class AnalystTests(unittest.TestCase):
+    def test_new_schema(self):
+        table=prepare(pd.DataFrame(dict(city=["Pune","Pune","Delhi"],sales=["200","125","45"])))
+        self.assertIn("sales",schema(table))
+        result=execute(table,"SELECT city, SUM(sales) AS revenue FROM customers GROUP BY city HAVING SUM(sales)>100")
+        self.assertIn("Pune | 325",result)
+        self.assertNotIn("Delhi",result)
+        self.assertIn("3",execute(table,"SELECT COUNT(*) FROM customers"))
+        self.assertIn("1",execute(table.head(1),"SELECT COUNT(*) FROM customers"))
+
+    def test_read_only(self):
+        import sqlite3
+        table=pd.DataFrame({"amount":[1]})
+        for sql in ["DROP TABLE customers","SELECT 1","SELECT * FROM sqlite_master","SELECT * FROM customers; DELETE FROM customers","SELECT randomblob(100) FROM customers"]:
+            with self.assertRaises((ValueError,sqlite3.Error)):
+                execute(table,sql)

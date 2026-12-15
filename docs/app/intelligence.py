@@ -56,13 +56,13 @@ def answer(question, ranks, pct, effects, metrics, winner):
     rate = top.deposit.mean()
     responses = [
         ("conversion rate kitne deposit kitna conversion subscribers top leads customers budget conversion kya hai",
-         f"Top {pct}% mein {int(top.deposit.sum())}/{len(top)} customers ne subscribe kiya ({rate:.1%})."),
+         f"In the top {pct}%, {int(top.deposit.sum())}/{len(top)} customers subscribed ({rate:.1%})."),
         ("lift kitna hai improvement versus random uplift",
-         f"Top {pct}% ka historical lift {rate/ranks.deposit.mean():.2f}x hai. Overall rate {ranks.deposit.mean():.1%} tha."),
+         f"Historical lift for the top {pct}% was {rate/ranks.deposit.mean():.2f}x. Overall conversion was {ranks.deposit.mean():.1%}."),
         ("important features kaun se factors matter drivers ranking influence",
-         "Ranking ke top factors — " + ", ".join(effects.nlargest(3).index)),
+         "Top ranking factors — " + ", ".join(effects.nlargest(3).index)),
         ("best model performance roc auc average precision kaunsa algorithm",
-         f"{winner} validation par jeeta. Test ROC AUC {metrics['ROC AUC']:.3f}, average precision {metrics['Average precision']:.3f}.")]
+         f"{winner} won on validation. Test ROC AUC {metrics['ROC AUC']:.3f}, average precision {metrics['Average precision']:.3f}.")]
 
     import re
     words=set(re.findall(r"\w+",question.lower()))-set("hai kya ka ki ke the what is how a about".split())
