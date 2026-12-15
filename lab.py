@@ -64,10 +64,33 @@ with single:
             st.error(str(error))
 with chat:
     st.subheader("Ask about the historical test set")
-    st.caption(f"Local TF-IDF question matching • uses the {pct}% outreach budget. Ask about conversion, lift, important features or model performance.")
-    q = st.text_input("Question", placeholder="Top leads ka conversion kitna hai?")
-    if q.strip():
-        st.write(answer(q,ranks,pct,effects,metrics,winner))
+    st.caption(f"Historical benchmark • uses the {pct}% outreach budget. Ask about conversion, lift, important features or model performance.")
+    mode = st.radio("Answer mode", ["Quick lookup", "Generative chat (Ollama)"], horizontal=True)
+    if mode == "Quick lookup":
+        q = st.text_input("Question", placeholder="Top leads ka conversion kitna hai?")
+        if q.strip():
+            st.write(answer(q,ranks,pct,effects,metrics,winner))
+    else:
+        from assistant_ai import generate
+        st.caption("Requires Ollama. Sends this chat and aggregate benchmark statistics to the configured model. Keep personal data out of chat.")
+        if st.session_state.get("budget") != pct or st.button("Clear conversation"):
+            st.session_state.update(budget=pct, history=[])
+        history = st.session_state.history
+        for msg in history:
+            st.chat_message(msg["role"]).text(msg["content"])
+        q = st.chat_input("Ask about this campaign", max_chars=600)
+        if q:
+            facts = dict(model=winner, test_metrics=metrics, test_size=len(ranks),
+                         overall_rate=base, top_percent=pct, top_rate=rate,
+                         top_count=len(top), top_features=effects.nlargest(3).index.tolist())
+            st.chat_message("user").text(q)
+            try:
+                with st.spinner("Generating answer"):
+                    reply = generate(q, facts, history)
+                history.extend([dict(role="user",content=q),dict(role="assistant",content=reply)])
+                st.chat_message("assistant").text(reply)
+            except (OSError, KeyError, ValueError, TypeError):
+                st.warning("Ollama unavailable. Start the configured model or switch to Quick lookup.")
 with upload:
     st.write("Upload new customers. Optional deposit labels (yes/no) enable evaluation. Include all 11 features shown in the example. Use anonymous IDs.")
     st.download_button("Download example CSV", open("new_customers.csv","rb").read(), "example.csv")
@@ -103,3 +126,4 @@ with audit:
     st.subheader("Which features influence the ranking?")
     st.bar_chart(effects.sort_values(), horizontal=True, color="#008578")
     st.caption("Mean drop in test average precision after shuffling each feature three times. Associations do not establish causes.")
+
