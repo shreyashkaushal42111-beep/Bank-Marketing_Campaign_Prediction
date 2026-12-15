@@ -62,30 +62,22 @@ with single:
             show_explanation(result.iloc[0])
         except ValueError as error:
             st.error(str(error))
-with chat:
-    st.subheader("Ask about the historical test set")
-    st.caption(f"Historical benchmark • uses the {pct}% outreach budget. Ask about conversion, lift, important features or model performance.")
-
-    st.caption("Ask about lift, conversion, features or model performance. For free-form answers open AI chat at the bottom right.")
-    messages=st.session_state.setdefault("messages",[])
-    if st.button("Clear conversation"):
-        messages.clear()
-    for role,text in messages:
-        st.chat_message(role).text(text)
-    q=st.chat_input("Top leads ka conversion kitna hai?")
-    if q:
-        reply=answer(q,ranks,pct,effects,metrics,winner)
-        st.chat_message("user").text(q)
-        st.chat_message("assistant").text(reply)
-        messages.extend([("user",q),("assistant",reply)])
+from csv_chat import reply, connect_browser
+from hashlib import sha256
+current = None
+filename = ""
 with upload:
     st.write("Upload new customers. Optional deposit labels (yes/no) enable evaluation. Include all 11 features shown in the example. Use anonymous IDs.")
     st.download_button("Download example CSV", open("new_customers.csv","rb").read(), "example.csv")
     file = st.file_uploader("Customer CSV", type="csv")
     if file or st.checkbox("Try the sample CSV"):
-        if not file: file="new_customers.csv"
+        if not file:
+            file = "new_customers.csv"
         try:
             df, unusual = score(pd.read_csv(file, sep=None, engine="python", dtype=str), model, data)
+            current = df
+            filename = getattr(file,"name","new_customers.csv")
+            st.success("Ready for Ask AI · " + str(len(df)) + " rows")
             if unusual:
                 st.warning("Unseen categories or values outside historical range. Check these fields before using scores — " + ", ".join(unusual))
             limit = st.number_input("Shortlist size", 1, len(df), min(100, len(df)))
@@ -105,6 +97,46 @@ with upload:
             show_explanation(df.iloc[position-1])
         except (ValueError, pd.errors.ParserError) as error:
             st.error(str(error))
+
+source = ""
+if current is not None:
+    source = filename + " · " + str(len(current)) + " rows · " + sha256(current.to_csv(index=False).encode()).hexdigest()[:12]
+connect_browser(current, source)
+if st.session_state.get("csv_source") != source:
+    st.session_state.update(csv_source=source, csv_history=[], history=[], messages=[])
+if current is not None:
+    with chat:
+        st.subheader("Ask your CSV")
+        st.text(source)
+        st.caption("Try Top 3 by score, average balance by job, age > 40 count, or a customer ID. Answers use your current file.")
+        messages=st.session_state.csv_history
+        if st.button("Clear CSV chat"):
+            messages.clear()
+        for role,text in messages:
+            st.chat_message(role).text(text)
+        question=st.chat_input("Meri CSV mein kitne customers hain?",key="csv_question",max_chars=350)
+        if question:
+            result=reply(current,question)
+            st.chat_message("user").text(question)
+            st.chat_message("assistant").text(result)
+            messages.extend([("user",question),("assistant",result)])
+else:
+    with chat:
+        st.subheader("Ask about the historical test set")
+        st.caption(f"Historical benchmark • uses the {pct}% outreach budget. Ask about conversion, lift, important features or model performance.")
+
+        st.caption("Upload a CSV under Rank leads to ask about your own data.")
+        messages=st.session_state.setdefault("messages",[])
+        if st.button("Clear conversation"):
+            messages.clear()
+        for role,text in messages:
+            st.chat_message(role).text(text)
+        q=st.chat_input("Top leads ka conversion kitna hai?")
+        if q:
+            result=answer(q,ranks,pct,effects,metrics,winner)
+            st.chat_message("user").text(q)
+            st.chat_message("assistant").text(result)
+            messages.extend([("user",q),("assistant",result)])
 with audit:
     st.subheader(winner)
     st.write("Validation average precision • higher wins")

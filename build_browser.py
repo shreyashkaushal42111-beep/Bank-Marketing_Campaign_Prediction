@@ -20,21 +20,19 @@ s=s[:s.index("    matrix = Tfidf")] + r"""
 """ + s[s.index("def review_batch"):]
 (d/"intelligence.py").write_text(s,encoding="utf8")
 s=Path("lab.py").read_text(encoding="utf-8-sig")
-s=s[:s.index("    mode = st.radio")]+"""
-    st.caption("Ask about lift, conversion, features or model performance. For free-form answers open AI chat at the bottom right.")
-    messages=st.session_state.setdefault("messages",[])
-    if st.button("Clear conversation"):
-        messages.clear()
-    for role,text in messages:
-        st.chat_message(role).text(text)
-    q=st.chat_input("Top leads ka conversion kitna hai?")
-    if q:
-        reply=answer(q,ranks,pct,effects,metrics,winner)
-        st.chat_message("user").text(q)
-        st.chat_message("assistant").text(reply)
-        messages.extend([("user",q),("assistant",reply)])
-""" +s[s.index("with upload:"):]
-s=s.replace("if file:",'if file or st.checkbox("Try the sample CSV"):\n        if not file: file="new_customers.csv"')
+s=s[:s.index("        mode = st.radio")]+"""
+        st.caption("Upload a CSV under Rank leads to ask about your own data.")
+        messages=st.session_state.setdefault("messages",[])
+        if st.button("Clear conversation"):
+            messages.clear()
+        for role,text in messages:
+            st.chat_message(role).text(text)
+        q=st.chat_input("Top leads ka conversion kitna hai?")
+        if q:
+            result=answer(q,ranks,pct,effects,metrics,winner)
+            st.chat_message("user").text(q)
+            st.chat_message("assistant").text(result)
+            messages.extend([("user",q),("assistant",result)])
+""" +s[s.index("with audit:"):]
 (d/"lab.py").write_text(s,encoding="utf8")
-
-
+(d/"csv_chat.py").write_bytes(Path("csv_chat.py").read_bytes())
