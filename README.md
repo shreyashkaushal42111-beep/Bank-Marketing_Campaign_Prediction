@@ -1,3 +1,50 @@
+# Campaign Lab | Bank marketing
+
+Rank leads before a call and explore how many historical subscribers appear in a limited outreach list.
+
+## Run locally
+
+From the extracted project folder with Python 3.13, run
+
+```powershell
+py -m pip install -r requirements.txt
+py -m streamlit run lab.py
+```
+
+Use Rank leads to download an example input and upload a CSV with the same fields. Keep pdays = -1 for never contacted. Use anonymous data. Run `py campaign.py` and `py -m unittest` to reproduce the benchmark and run tests.
+
+## New customers and AI explanations
+
+Use New customer for manual entry or Rank leads for a separate CSV. Try new_customers.csv with three synthetic customers absent from bank.csv. No deposit label is required. Uploads are scored without retraining. Keep bank.csv in the project for initial model fitting.
+
+Required columns are age, balance, pdays, previous, job, marital, education, default, housing, loan and poutcome. Use whole numbers for the first four and the historical category names for the rest. Unseen categories are encoded as zeros in their feature group and flagged. Check warnings before interpreting rankings.
+
+Select a rank to see approximate Shapley contributions from 64 randomized feature orderings with historical background rows. Correlated fields may produce unrealistic combinations. Ask AI uses local TF-IDF retrieval over four supported topics and reports historical test metrics only.
+
+## Shortlists and evaluation
+
+Choose a shortlist size in Rank leads and export the highest-scoring rows. The app flags repeated profiles and missing or repeated IDs when customer_id is supplied. It keeps all rows, so review warnings before using the export.
+
+For an independent completed campaign, include deposit (yes/no or 1/0) to compare shortlist and overall conversion and measure Brier loss and ROC AUC. Labels never enter prediction. Incomplete labels disable evaluation only. ROC AUC requires both outcomes.
+
+## Benchmark
+
+A stratified 60/20/20 random split (seed 42) separates training, model selection and testing. Each pipeline fits scaling and one-hot encoding on training rows. The model excludes call duration, current campaign count, channel and call date. Previous campaign history must already be known.
+
+| Candidate | Validation average precision |
+|---|---:|
+| Logistic regression | 0.703 |
+| Histogram gradient boosting | 0.716 |
+
+Gradient boosting scored 0.727 ROC AUC, 0.739 average precision and 0.206 Brier loss on 2,233 held-out customers. Of the 447 highest ranked customers, 371 subscribed (83.0% vs 47.4% overall, 1.75x lift).
+
+## Limits
+
+This sample has a high subscription rate. Treat scores as relative rankings. Validate against later campaigns and check calibration before estimating returns. Age and marital status may introduce bias. Audit group outcomes and feature suitability before operational use. A randomized control group would be needed to measure incremental impact.
+
+---
+
+## Original experiment (includes call duration)
 # Bank Marketing Campaign Prediction
 
 An educational machine-learning project that uses a Random Forest classifier to predict whether a customer subscribed to a term deposit during a phone campaign.
