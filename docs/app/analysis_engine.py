@@ -81,14 +81,8 @@ def connect_browser(frame, source):
         callback.destroy()
     channel=js.BroadcastChannel.new(open("channel.txt").read())
     def handle(event):
-        req=json.loads(str(event.data))
-        if req["source"]!=source or frame is None:
-            return
-        try:
-            result={"answer":execute(frame,req["sql"])}
-        except Exception as exc:
-            result={"error":str(exc)[:180]}
-        channel.postMessage(json.dumps(dict(result,source=source,id=req["id"])))
+        if frame is not None and str(event.data)=="table":
+            channel.postMessage("table:"+frame.to_json(orient="split",index=False))
     callback=create_proxy(handle)
     channel.onmessage=callback
     channel.postMessage(json.dumps(dict(source=source,schema=schema(frame) if frame is not None else "")))
@@ -100,3 +94,4 @@ def local_answer(data,question,history):
     prompt="Translate the question into one SQLite SELECT query. Return SQL only. Use the table in the supplied schema. Use English aliases.\n"+question
     sql=generate(prompt,{"schema":schema(data),"previous":history[-2:]},[],sql_mode=True)
     return execute(data,sql)
+

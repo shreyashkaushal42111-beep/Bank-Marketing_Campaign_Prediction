@@ -21,13 +21,13 @@ const files={"channel.txt":window.csvChannel};
 await Promise.all(["analysis_engine.py","lab.py","campaign.py","intelligence.py","model.json","report.json","bank.csv","new_customers.csv"].map(async f=>{
  const r=await fetch(f,{cache:"no-store"});if(!r.ok)throw Error(f);files[f]=await r.text();
 }));
-mount({requirements:["sqlite3"],entrypoint:"lab.py",files},document.getElementById("root"));
+mount({entrypoint:"lab.py",files},document.getElementById("root"));
 }catch(e){document.getElementById("root").textContent="Could not load Streamlit. Please reload. "+e}
 </script>
 <script type="module">
 const $=s=>document.querySelector(s), dialog=$("#chat"),form=$("#ask"),log=$("#log");
 $("#openAI").onclick=()=>dialog.showModal();$("#closeAI").onclick=()=>dialog.close();
-let worker,source="",schema="",pending=null;
+let database,ready=false,worker,source="",schema="",pending=null;
 const channel=new BroadcastChannel(window.csvChannel),context=$("#context"),initial=context.textContent;
 function reset(){
  log.replaceChildren();
@@ -37,11 +37,21 @@ function reset(){
 }
 $("#clear").onclick=reset;
 channel.onmessage=({data})=>{
+ if(data.startsWith("table:")){
+   database?.terminate();ready=false;
+   database=new Worker("query.js");
+   database.onmessage=({data})=>{
+     if(data.ready){ready=true;return}
+     if(!data.id){context.textContent="Unable to read the table. Check the CSV headers.";return}
+     channel.onmessage({data:JSON.stringify({...data,source})});
+   };
+   database.postMessage({table:JSON.parse(data.slice(6))});return;
+ }
  const event=JSON.parse(data);
  if(event.open){if(!dialog.open)dialog.showModal();return}
  if("schema" in event){
    if(event.source!==source){
-     reset();source=event.source;schema=event.schema;
+     reset();database?.terminate();ready=false;source=event.source;schema=event.schema;if(source)channel.postMessage("table");
      form.querySelector("input").placeholder=source?"Ask a question about your data":"What does lift mean?";
      context.textContent=source?"Your CSV · "+source+" — Ask in English, Hindi or Hinglish. Results are in English. Check the calculation below each result. First use downloads the model.":initial;
    }
@@ -64,8 +74,8 @@ form.onsubmit=e=>{
    if(pending?.id!==id)return;
    if("sql" in data){
      show("Checking the calculation…");
-     channel.postMessage(JSON.stringify({source,id,sql:data.sql}));
-     setTimeout(()=>{if(pending?.id===id&&!pending.retried)finish("Please reopen Ask AI and retry.")},15000);
+     if(!ready){finish("Table is loading. Please retry.");return} database.postMessage({id,sql:data.sql});
+     setTimeout(()=>{if(pending?.id===id && !pending.retried){database.terminate();channel.postMessage("table");finish("Query timed out. Try a simpler calculation.")}},15000);
    }else if(data.answer)finish(data.answer);
    else show(data.text)
  };
@@ -73,4 +83,5 @@ form.onsubmit=e=>{
  show("Starting assistant…");worker.postMessage({q,schema});
 };
 </script></body></html>
+
 
