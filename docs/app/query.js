@@ -1,6 +1,6 @@
 importScripts("https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js");
 let db;
-self.onmessage=async({data:{table,sql,id}})=>{
+self.onmessage=async({data:{table,sql,id,question=""}})=>{
  try{
  if(table){
  const SQL=await initSqlJs({locateFile:f=>"https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/"+f});
@@ -18,7 +18,17 @@ self.onmessage=async({data:{table,sql,id}})=>{
  try{
  const header=stmt.getColumnNames();
  const rows=[];
- while(stmt.step()&&rows.length<=50)rows.push(stmt.get());
+ const correlation=/\b(correlation|pearson)\b/i.test(question)&&header.length===2;
+ let n=0,mx=0,my=0,vx=0,vy=0,cov=0;
+ while(stmt.step()){
+   const row=stmt.get();
+   if(rows.length<51)rows.push(row);
+   if(!correlation){if(rows.length===51)break;continue}
+   const [x,y]=row;
+   if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+   n++;const dx=x-mx,dy=y-my;
+   mx+=dx/n;my+=dy/n;vx+=dx*(x-mx);vy+=dy*(y-my);cov+=dx*(y-my);
+ }
  const fmt=v=>v==null?"N/A":typeof v==="number"?v.toLocaleString("en-US",{maximumFractionDigits:4}):String(v).slice(0,160);
  let result=rows.length?[header.join(" | "),...rows.slice(0,50).map(row=>row.map(fmt).join(" | "))].join("\n"):"No matching rows.";
  if(rows.length===1 && header.length===1){
@@ -27,7 +37,9 @@ self.onmessage=async({data:{table,sql,id}})=>{
    const label=agg?terms[agg[1].toLowerCase()]+" "+(agg[2]==="*"?"rows":agg[2].replaceAll("_"," ")):"result";
    result=rows[0][0]===null?"No matching value was found.":"The "+label+" is "+fmt(rows[0][0])+".";
  }
- postMessage({id,answer:result+(rows.length>50?"\nShowing first 50 rows.":"")+"\n\nCalculation\n"+sql});
+ if(correlation)result=(n>1&&vx>0&&vy>0?"Pearson correlation = "+fmt(cov/Math.sqrt(vx*vy))+" across "+n+" complete pairs.":"Correlation requires at least two complete pairs and variation in both columns.")+"\n"+result;
+ postMessage({id,header,rows:rows.slice(0,50),truncated:rows.length>50,answer:result+(rows.length>50?"\nShowing first 50 rows.":"")+"\n\nCalculation\n"+sql});
  }finally{stmt.free()}
  }catch(err){postMessage({id,error:err.message.slice(0,180)})}
 };
+

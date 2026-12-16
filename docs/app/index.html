@@ -4,9 +4,17 @@
 <style>
 #openAI,dialog button{background:#075c50;color:white;border:0;border-radius:20px;padding:12px 20px;cursor:pointer;font:600 15px system-ui}
 #openAI{position:fixed;right:16px;bottom:12px;z-index:99999}
-dialog{width:min(450px,85vw);border:1px solid #ddd;border-radius:18px;padding:24px;font:16px/1.5 system-ui;color:#132e29}dialog::backdrop{background:#102e2955}
-dialog input{width:95%;padding:10px;border:1px solid #bbb;border-radius:8px;margin:12px 0}#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:38vh;overflow:auto}#loading{padding:6vw;font:18px system-ui}
-</style></head><body>
+dialog{width:min(640px,86vw);border:1px solid #ddd;border-radius:18px;padding:24px;font:16px/1.5 system-ui;color:#132e29}dialog::backdrop{background:#102e2955}
+dialog input{width:95%;padding:10px;border:1px solid #bbb;border-radius:8px;margin:12px 0}#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:48vh;overflow:auto}#loading{padding:6vw;font:18px system-ui}
+.visual{background:#f4faf8;padding:14px;border-radius:12px;margin:10px 0;white-space:normal}
+.visual svg{width:100%;display:block;font:13px system-ui;fill:#20433e}
+.visual strong{font-size:14px;display:block;margin-bottom:8px}
+#log p{padding:12px;background:white;border-bottom:1px solid #dceae5}
+#log details{font:13px/1.5 monospace;background:#f4f6f6;padding:8px}
+#log summary{cursor:pointer;color:#136355;font:600 13px system-ui}
+#log small{display:block;color:#44645e;margin:8px 0}
+dialog{max-height:92vh;overflow:auto}
+</style><script src="charts.js?v=4"></script></head><body>
 <div id="root"><div id="loading">Loading Campaign Lab… The first visit downloads Python and Streamlit. Please keep this tab open.</div></div>
 <button id="openAI">AI chat</button>
 <dialog id="chat"><button style="float:right" id="closeAI">Close</button><button id="clear">Clear chat</button><h2>Campaign assistant</h2>
@@ -39,9 +47,9 @@ $("#clear").onclick=reset;
 channel.onmessage=({data})=>{
  if(data.startsWith("table:")){
    database?.terminate();ready=false;
-   database=new Worker("query.js?v=3");
+   database=new Worker("query.js?v=4");
    database.onmessage=({data})=>{
-     if(data.ready){ready=true;return}
+     if(data.ready){ready=true;if(pending?.queued)pending.queued();return}
      if(!data.id){context.textContent="Unable to read the table. Check the CSV headers.";return}
      channel.onmessage({data:JSON.stringify({...data,source})});
    };
@@ -53,28 +61,47 @@ channel.onmessage=({data})=>{
    if(event.source!==source){
      reset();database?.terminate();ready=false;source=event.source;schema=event.schema;if(source)channel.postMessage("table");
      form.querySelector("input").placeholder=source?"Ask a question about your data":"What does lift mean?";
-     context.textContent=source?"Your CSV · "+source+" — Ask in English, Hindi or Hinglish. Results are in English. Check the calculation below each result. First use downloads the model.":initial;
+     context.textContent=source?"Your CSV · "+source+" — Ask in English, Hindi or Hinglish. Results are in English. Check the calculation below each result. Comparisons and trends include charts. Advanced questions may download the AI model.":initial;
    }
  }else if(pending && event.source===source && event.id===pending.id){
    if(event.error && !pending.retried){
      pending.retried=true;
      worker.postMessage({schema,q:pending.q,previous:pending.sql,repair:event.error});
-   }else {if(event.answer){lastSQL=pending.sql;$("#follow").hidden=false} pending.finish(event.answer||"I could not verify a calculation. Please specify the columns or clarify your question.");}
+   }else {if(event.answer){lastSQL=pending.sql;$("#follow").hidden=false} pending.finish(event.answer||"I could not verify a calculation. Please specify the columns or clarify your question.",event);}
  }
 };
 form.onsubmit=e=>{
  e.preventDefault();const input=form.querySelector("input"),q=input.value.trim();if(!q||input.disabled)return;
  input.disabled=true;input.value="";const line=document.createElement("p");log.append(line);
  const show=t=>{line.textContent="You · "+q+"\n"+t;log.scrollTop=log.scrollHeight};
- const finish=text=>{show(text);pending=null;input.disabled=false;if(dialog.open)input.focus()};
+  const started=performance.now();
+ const finish=(text,event={})=>{
+   if(event.answer){
+     const [answer,sql]=text.split("\n\nCalculation\n");
+     line.textContent="You · "+q+"\n";
+     const meta=document.createElement("small");
+     meta.textContent=(pending.fast?"Direct calculation":"AI-assisted calculation")+" · "+((performance.now()-started)/1000).toFixed(2)+" s";
+     line.append(meta);
+     const details=document.createElement("details"),summary=document.createElement("summary");
+     summary.textContent="View calculation";details.append(summary,document.createTextNode(sql||""));
+     if(event.rows.length>6){
+       const table=document.createElement("details"),caption=document.createElement("summary");
+       caption.textContent="View result table";table.append(caption,document.createTextNode(answer));line.append(table);
+     }else line.append(document.createTextNode(answer));
+     if(event.truncated)line.append(document.createTextNode(" Showing the first 50 results."));
+     if(typeof renderChart==="function")renderChart(line,event.header,event.rows,q,sql);
+     line.append(details);log.scrollTop=line.offsetTop-log.firstElementChild.offsetTop;
+   }else show(text);
+   pending=null;input.disabled=false;if(dialog.open)input.focus()
+ };
  const id=crypto.randomUUID();
  pending={id,q,finish,attempt:0};
- if(!worker)worker=new Worker("analyst.js?v=3",{type:"module"});
+ if(!worker)worker=new Worker("analyst.js?v=4",{type:"module"});
  worker.onmessage=({data})=>{
    if(pending?.id!==id)return;
    if("sql" in data){
      show("Checking the calculation…");
-     if(!ready){finish("Table is loading. Please retry.");return} pending.sql=data.sql;const attempt=++pending.attempt;database.postMessage({id,sql:data.sql});
+     if(!ready){show("Preparing uploaded rows…");pending.queued=()=>{if(pending?.id===id)worker.onmessage({data})};setTimeout(()=>{if(pending?.id===id&&!ready)finish("The table could not load. Try a smaller CSV.")},15000);return} pending.fast=data.fast;pending.sql=data.sql;const attempt=++pending.attempt;database.postMessage({id,sql:data.sql,question:q});
      setTimeout(()=>{if(pending?.id===id && pending.attempt===attempt){database.terminate();channel.postMessage("table");finish("Query timed out. Try a simpler calculation.")}},15000);
    }else if(data.answer)finish(data.answer);
    else show(data.text)
@@ -83,4 +110,3 @@ form.onsubmit=e=>{
  show("Starting assistant…");worker.postMessage({q,schema,previous:$("#follow input").checked?lastSQL:""});$("#follow input").checked=false;
 };
 </script></body></html>
-

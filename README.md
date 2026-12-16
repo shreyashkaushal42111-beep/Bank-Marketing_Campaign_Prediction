@@ -6,9 +6,15 @@ Rank leads before a call and explore how many historical subscribers appear in a
 
 The hosted app runs Streamlit in your browser using Stlite. The first visit downloads the Python runtime. For a quick demo, choose **Rank leads** and **Try the sample CSV** or upload [these three example customers](new_customers.csv). Select a rank to inspect its score and download the results. Use anonymous data.
 
-**Upload a CSV in Rank leads and choose Ask AI → Open CSV assistant.** Ask in English, Hindi or Hinglish. The browser runs Qwen2.5 0.5B Instruct to translate the question into a read-only SQLite query. It uses the current column names, low-cardinality examples and previous calculation. The interface and result labels are in English. Original data values retain their spelling. Inspect the calculation for interpretation errors. Up to 50 output rows are shown. This works with other tables too, while scoring still requires the bank features.
+**Upload a CSV in Rank leads and choose Ask AI → Open CSV assistant.** Ask in English, Hindi or Hinglish. The hosted chat handles supported calculations directly in SQLite. It uses Qwen2.5 0.5B Instruct for more complex wording. Each answer shows timing and an expandable calculation. Previous calculations are used only when selected. The interface and result labels are in English. Original data values retain their spelling. Inspect the calculation for interpretation errors. Up to 50 output rows are shown. This works with other tables too, while scoring still requires the bank features.
 
-The first question downloads several hundred MB. Rows stay on the device in the hosted app. Replacing or removing the upload resets the conversation. Without a file the assistant uses historical benchmark context. Use anonymized data.
+The first model-assisted question downloads several hundred MB. Direct calculations skip that download. Rows stay on the device in the hosted app. Replacing or removing the upload resets the conversation. Without a file the assistant uses historical benchmark context. Use anonymized data.
+
+### Fast analysis and charts
+
+Try “Compare average balance by job where age > 30 and loan = no”, “Top 5 cities by total revenue with at least 10 customers”, “Monthly revenue growth” or “Correlation between age and balance”. Monthly trends require ISO dates in a date or timestamp column. Growth compares consecutive months and is unavailable for a zero baseline. Conversion uses valid yes/no or 1/0 deposit outcomes.
+
+The hosted assistant plots group comparisons as bars, time series as lines and numeric relationships as scatter plots. It plots up to 50 result rows and three metrics. Pearson correlation uses all complete numeric pairs returned by the query. Ask for “table only” to skip charts. Verify the generated calculation before relying on an answer.
 
 To update the browser app after training, run the web export and parity checks below, then run `py build_browser.py` and commit the regenerated docs/app files.
 
