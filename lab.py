@@ -6,7 +6,7 @@ import pandas as pd
 from campaign import evaluate, FEATURES, NUM, CAT
 
 st.set_page_config(page_title="Campaign Lab", layout="wide")
-from dashboard import style_app, filter_panel
+from dashboard import style_app, filter_panel, chart_panel, apply_marks, analyze
 style_app()
 
 
@@ -71,7 +71,10 @@ with upload:
     st.write("Upload a CSV to generate insights and charts automatically. Use the example columns for bank lead scoring.")
     st.download_button("Download example CSV", open("new_customers.csv","rb").read(), "example.csv")
     file = st.file_uploader("Upload CSV", type="csv")
-    if file or st.checkbox("Try the sample CSV"):
+    use_sample=False if file else st.checkbox("Try the sample CSV")
+    if not file and not use_sample:
+        st.session_state.active_file=None
+    if file or use_sample:
         if not file:
             file = "new_customers.csv"
         filename = getattr(file,"name","new_customers.csv")
@@ -89,13 +92,19 @@ with upload:
                     warning = str(error)
             total=len(current)
             current,filters=filter_panel(current,sha256(content).hexdigest())
+            base=current
+            marks=chart_panel(base,None) if not base.empty else {}
+            layout=analyze(base,df is not None)[1] if marks else None
+            if marks:
+                current=apply_marks(base,marks)
+                filters.extend("Chart · "+v[-1] for v in marks.values())
             if current.empty:
                 st.info("No rows match. Adjust your filters or select Reset filters.")
                 df=None
             else:
                 if df is not None:
                     df=df[df.index.isin(current.index)]
-                render_dashboard(current,df is not None,filename,filters,total)
+                render_dashboard(current,df is not None,filename,filters,total,base,layout,marks)
                 st.caption("Open Ask AI to explore the selected rows.")
             if warning:
                 st.warning("Lead scoring unavailable. " + warning)

@@ -112,12 +112,14 @@ def analyze(df, scored=False):
         values=g.sum(min_count=1) if additive else g.mean()
         return (values*100 if scored else values).dropna()
     unit=label+(" (%)" if scored else "")
+    meta=dict(metric=primary,sum=additive,percent=scored)
     if dates:
         k=next(iter(dates))
         d=dates[k]
         monthly=(d.max()-d.min()).days>=60
         trend=aggregate(d.dt.strftime("%Y-%m" if monthly else "%Y-%m-%d")).sort_index()
         if len(trend)>1:
+            trend.attrs.update(meta)
             charts.append(("line",unit+" by "+("month" if monthly else "day"),trend,k))
             peak=trend.idxmax()
             items.append(f"{unit} peaked in {peak} at {fmt(trend.max()/(100 if scored else 1))}. Periods reflect available rows only.")
@@ -126,6 +128,7 @@ def analyze(df, scored=False):
         k=cats[0]
         by=aggregate(df[k]).sort_values(ascending=False)
         if len(by):
+            by.attrs.update(meta)
             charts.append(("bar",unit+" by "+k,by.head(10),k))
             count=int((df[k]==by.index[0]).sum())
             unit_name="record" if count==1 else "records"
@@ -139,7 +142,9 @@ def analyze(df, scored=False):
         if x.nunique()>1:
             counts,edges=np.histogram(x,bins=min(10,max(3,int(len(x)**.5))))
             names=[f"{a:.3g}–{b:.3g}" for a,b in zip(edges,edges[1:])]
-            charts.append(("hist",primary.replace("_"," ").title()+" distribution",pd.Series(counts,index=names),primary))
+            bins=pd.Series(counts,index=names)
+            bins.attrs["edges"]=edges.tolist()
+            charts.append(("hist",primary.replace("_"," ").title()+" distribution",bins,primary))
     if categories and (primary or len(cats)>1):
         k=cats[1] if len(cats)>1 else (cats or categories)[0]
         charts.append(("bar","Rows by "+k,df[k].value_counts().head(10),k))
@@ -162,6 +167,113 @@ def analyze(df, scored=False):
         key,mask,a,b=groups
         items.append(f"K-means found two exploratory groups of {mask.sum():,} and {(~mask).sum():,} rows. Their mean {key} values are {a:,.2f} and {b:,.2f}.")
     return items,charts,summary,missing,dup
+
+
+def mark_filter(chart, position):
+    """Store values, not bar positions, so sorting cannot change a selection."""
+    kind,title,values,key=chart
+    if kind=="scatter":
+        a,b=values.columns
+        x,y=values.iloc[position]
+        return ("point",(a,b),(x,y),f"{a} = {x:g} and {b} = {y:g}")
+    label=values.index[position]
+    if kind=="hist":
+        edges=values.attrs["edges"]
+        lo,hi=edges[position:position+2]
+        last=position==len(edges)-2
+        return ("bin",key,(lo,hi,last),f"{lo:.8g} ≤ {key} {'≤' if last else '<'} {hi:.8g}")
+    if kind=="line":
+        return ("date",key,label,f"{key} in {label}")
+    if title=="Available values by column":
+        return ("present",label,None,f"{label} is present")
+    return ("category",key,label,f"{key} = {label}")
+
+
+def apply_marks(frame,marks,skip=None):
+    mask=pd.Series(True,index=frame.index)
+    for i,(kind,key,val,_) in marks.items():
+        if i==skip:continue
+        if kind=="point":
+            mask &= frame[key[0]].eq(val[0]) & frame[key[1]].eq(val[1])
+        elif kind=="bin":
+            lo,hi,last=val
+            mask &= frame[key].between(lo,hi,inclusive="both" if last else "left")
+        elif kind=="date":
+            d=pd.to_datetime(frame[key],errors="coerce",format="mixed",utc=True)
+            mask &= d.dt.strftime("%Y-%m" if len(val)==7 else "%Y-%m-%d").eq(val)
+        elif kind=="present":
+            mask &= frame[key].notna()
+        else:
+            mask &= frame[key].eq(val)
+    return frame.loc[mask.fillna(False)]
+
+
+def redraw(chart,frame):
+    """Keep dimensions, bin edges and time granularity fixed during drill-down."""
+    kind,title,values,key=chart
+    if kind=="scatter":
+        v=frame[list(values.columns)].dropna()
+        v=v.sample(min(1000,len(v)),random_state=42)
+    elif kind=="hist":
+        edges=values.attrs["edges"]
+        v=pd.Series(np.histogram(frame[key].dropna(),bins=edges)[0],index=values.index)
+    elif title=="Available values by column":
+        v=frame[values.index].count()
+    elif title=="Rows by "+str(key):
+        v=frame[key].value_counts().head(10)
+    else:
+        group=frame[key]
+        if kind=="line":
+            d=pd.to_datetime(group,errors="coerce",format="mixed",utc=True)
+            group=d.dt.strftime("%Y-%m" if len(values.index[0])==7 else "%Y-%m-%d")
+        metric=values.attrs["metric"]
+        if metric is None:
+            v=frame.groupby(group).size()
+        else:
+            g=frame[metric].groupby(group)
+            v=g.sum(min_count=1) if values.attrs["sum"] else g.mean()
+            v=v.dropna()*(100 if values.attrs["percent"] else 1)
+        v=v.sort_index() if kind=="line" else v.sort_values(ascending=False).head(10)
+    v.attrs.update(values.attrs)
+    return kind,title,v,key
+
+
+def chart_changed(widget,slot,chart):
+    import streamlit as st
+    state=st.session_state
+    picked=state[widget].get("selection",{}).get("focus",[])
+    if not picked:return
+    pos=int(picked[0]["pick"])
+    if not 0<=pos<len(chart[2]):return
+    value=mark_filter(chart,pos)
+    marks=dict(state.chart_marks)
+    if marks.get(slot)==value:marks.pop(slot)
+    else:marks[slot]=value
+    state.chart_marks=marks
+    state.chart_epoch+=1
+
+
+def chart_panel(frame,layout):
+    import streamlit as st
+    state=st.session_state
+    if "chart_marks" not in state:
+        state.chart_marks={}
+        state.chart_epoch=0
+    marks=dict(state.chart_marks)
+    if marks:
+        st.caption("CHART SELECTIONS   /   Remove a selection to broaden the results")
+        cols=st.columns(min(4,len(marks)+1))
+        for j,(slot,selection) in enumerate(list(marks.items())):
+            if cols[j%len(cols)].button("×  "+selection[-1],key=f"drop_{slot}",width="stretch"):
+                marks.pop(slot)
+                state.chart_epoch+=1
+        if cols[-1].button("Clear chart filters",width="stretch"):
+            marks={}
+            state.chart_epoch+=1
+        state.chart_marks=marks
+    st.caption("Click a bar, histogram bin or data point to filter the dashboard. Click it again to undo. Selections across charts combine.")
+    return marks
+
 
 
 def filter_panel(frame,identity):
@@ -201,7 +313,11 @@ def filter_panel(frame,identity):
                 if len(pair)==2 and pair!=(start,end):
                     mask &= d.dt.date.between(*pair)
                     filters.append(f"{k} from {pair[0]} to {pair[1]}")
-        st.caption(f"{mask.sum():,} of {len(frame):,} rows selected  ·  Filters apply to the report, lead rankings and CSV chat.")
+        scope=(identity,prefix,tuple(filters))
+        if st.session_state.get("chart_scope")!=scope:
+            st.session_state.chart_scope=scope
+            st.session_state.chart_marks={}
+            st.session_state.chart_epoch=st.session_state.get("chart_epoch",0)+1
     return frame.loc[mask],filters
 
 
@@ -225,11 +341,18 @@ def style_app():
     </style><div class="lab-head"><b>CAMPAIGN LAB &nbsp; / &nbsp; BUSINESS INTELLIGENCE</b><h1>Campaign analytics</h1></div>""",unsafe_allow_html=True)
 
 
-def render_dashboard(df,scored=False,filename='upload.csv',filters=None,total=None):
+def render_dashboard(df,scored=False,filename='upload.csv',filters=None,total=None,base=None,layout=None,marks=None):
     import streamlit as st
     import altair as alt
     items,charts,summary,missing,dup=analyze(df,scored)
     from report import build_report
+    marks=marks or {}
+    display=charts
+    if marks:
+        display=[redraw(c,apply_marks(base,marks,i)) for i,c in enumerate(layout)]
+        charts=[redraw(c,df) for c in layout]
+        charts=[c for c in charts if len(c[2])]
+    st.caption(f"{len(df):,} of {total or len(df):,} rows selected · KPIs, findings, downloads and CSV chat use this selection.")
     active=list(filters or [])
     active.insert(0,f"{len(df):,} of {total or len(df):,} rows selected")
     cards=[("Selected rows",f"{len(df):,}"),("CSV columns",str(len(df.columns)-int(scored))),
@@ -250,29 +373,51 @@ def render_dashboard(df,scored=False,filename='upload.csv',filters=None,total=No
     with st.container(border=True):
         st.markdown("#### Key findings")
         for item in items:st.text("• "+item)
-    for index,(kind,title,values,key) in enumerate(charts):
+    for index,(kind,title,values,key) in enumerate(display):
         if index%2==0:panels=st.columns(2)
         with panels[index%2].container(border=True):
             st.markdown("**"+title+"**")
+            if not len(values):
+                st.caption("No values for this selection.")
+                continue
+            chart=display[index]
+            selected=marks.get(index)
+            opacity=alt.value(1)
+            if selected:
+                st.text("Selected · "+selected[-1])
+                hit=next((n for n in range(len(values)) if mark_filter(chart,n)==selected),-1)
+                opacity=alt.condition(alt.datum.pick==hit,alt.value(1),alt.value(.28))
             if kind=="scatter":
                 points=values.copy()
                 a,b=points.columns
                 points.columns=["x","y"]
-                graph=alt.Chart(points).mark_circle(size=52,opacity=.5,color="#087e79").encode(
+                points["pick"]=range(len(points))
+                graph=alt.Chart(points).mark_circle(size=64,color="#087e79").encode(opacity=opacity,
                     x=alt.X("x:Q",title=a,scale=alt.Scale(zero=False)),
                     y=alt.Y("y:Q",title=b,scale=alt.Scale(zero=False)),tooltip=["x:Q","y:Q"])
             else:
-                table=pd.DataFrame({"group":values.index.astype(str),"value":values.to_numpy(),"order":range(len(values))})
+                table=pd.DataFrame({"group":values.index.astype(str),"value":values.to_numpy(),"order":range(len(values)),"pick":range(len(values))})
                 base=alt.Chart(table).encode(tooltip=[alt.Tooltip("group:N",title=key),alt.Tooltip("value:Q",format=",.3~f")])
                 if kind=="line":
-                    graph=base.mark_line(point=True,color="#00766a",strokeWidth=3).encode(
+                    graph=base.mark_line(color="#00766a",strokeWidth=3).encode(
                         x=alt.X("group:O",title=None,axis=alt.Axis(labelAngle=-35,labelOverlap=True)),
                         y=alt.Y("value:Q",title=None,scale=alt.Scale(zero=False)))
                 else:
-                    graph=base.mark_bar(color="#4568b1" if kind=="hist" else "#098577",cornerRadiusEnd=3).encode(
+                    graph=base.mark_bar(color="#4568b1" if kind=="hist" else "#098577",cornerRadiusEnd=3).encode(opacity=opacity,
                         y=alt.Y("group:N",title=None,sort=alt.SortField(field="order"),axis=alt.Axis(labelLimit=135)),
                         x=alt.X("value:Q",title=None))
-            st.altair_chart(graph.properties(height=245).configure_view(stroke=None).configure_axis(gridColor="#e4eaf1",domain=False,labelFontSize=11).interactive(),width="stretch")
+            from functools import partial
+            widget=f"visual_{st.session_state.get('chart_epoch',0)}_{index}"
+            focus=alt.selection_point(name="focus",fields=["pick"],toggle=False,clear=False,on="click")
+            if kind=="line":
+                dots=base.mark_circle(size=105,color="#00766a",cursor="pointer").encode(
+                    x=alt.X("group:O",title=None),y=alt.Y("value:Q",title=None),opacity=opacity).add_params(focus)
+                graph=graph+dots
+            else:
+                graph=graph.add_params(focus)
+            graph=graph.properties(height=245).configure_view(stroke=None).configure_axis(gridColor="#e4eaf1",domain=False,labelFontSize=11).configure_mark(cursor="pointer")
+            st.altair_chart(graph,width="stretch",key=widget,selection_mode="focus",
+                on_select=partial(chart_changed,widget,index,chart))
             if kind=="bar":st.caption("Up to 10 categories shown.")
             if kind=="scatter":st.caption("Up to 1,000 points displayed. Correlation uses all complete pairs.")
     with st.expander("Column quality and analysis details"):

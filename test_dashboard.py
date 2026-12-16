@@ -28,3 +28,36 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(len(summary),len(data.columns))
         self.assertTrue(any("K-means" in n for n in notes))
         self.assertTrue(any(p[0]=="scatter" for p in plots))
+
+class CrossFilterTests(unittest.TestCase):
+    def setUp(self):
+        self.frame=prepare(load_table(b"date,city,revenue\n2025-01-01,Pune,900\n2025-01-31,Delhi,300\n2025-02-02,Pune,150\n2025-03-05,Mumbai,300\n"))
+        self.charts=analyze(self.frame)[1]
+
+    def test_cross_filter(self):
+        from dashboard import mark_filter,apply_marks,redraw
+        marks={1:mark_filter(self.charts[1],0)}
+        pune=apply_marks(self.frame,marks)
+        self.assertEqual(pune.revenue.sum(),1050)
+        self.assertEqual(redraw(self.charts[0],pune)[2].tolist(),[900,150])
+        marks[0]=mark_filter(self.charts[0],0)
+        self.assertEqual(apply_marks(self.frame,marks).revenue.tolist(),[900])
+        self.assertEqual(apply_marks(self.frame,marks,1).revenue.tolist(),[900,300])
+        self.assertEqual(len(apply_marks(self.frame,{})),4)
+
+    def test_histogram(self):
+        from dashboard import mark_filter,apply_marks,redraw
+        hist=self.charts[2]
+        seen=[]
+        for i,n in enumerate(hist[2]):
+            sub=apply_marks(self.frame,{2:mark_filter(hist,i)})
+            self.assertEqual(len(sub),n)
+            seen.extend(sub.index.tolist())
+            self.assertEqual(redraw(hist,sub)[2].sum(),n)
+        self.assertEqual(sorted(seen),list(range(4)))
+
+    def test_scatter(self):
+        from dashboard import mark_filter,apply_marks
+        frame=prepare(load_table(b"age,balance\n"+b"".join(f"{i},{i*i}\n".encode() for i in range(20))))
+        chart=next(c for c in analyze(frame)[1] if c[0]=="scatter")
+        self.assertEqual(apply_marks(frame,{0:mark_filter(chart,2)}).index.tolist(),[chart[2].index[2]])

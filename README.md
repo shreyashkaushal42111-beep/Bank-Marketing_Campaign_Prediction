@@ -8,6 +8,8 @@ The hosted app runs Streamlit in your browser using Stlite. The first visit down
 
 ## Interactive dashboard and PDF reports
 
+Click a category bar, histogram bin, line point or scatter point to narrow the CSV dashboard. The selected chart retains its comparison context. Click another chart to intersect selections, click a selected mark to release it or use Clear chart filters. Manual filter changes reset chart selections. The PDF uses only the final selection, including on the chart you clicked.
+
 Use the category and numeric selectors to add filters. Date controls appear for recognized dates. Filters combine with AND across fields and OR within one category. Reset filters returns to the original file. The overview, charts, lead list, and CSV assistant use the selected rows. Outreach budget and Model report remain historical benchmarks. Download PDF report exports the active filters, metrics, insights and charts. Download filtered CSV exports the matching records.
 
 ## Automatic dashboard
