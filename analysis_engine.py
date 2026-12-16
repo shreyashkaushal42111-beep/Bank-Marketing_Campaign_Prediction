@@ -92,6 +92,5 @@ def connect_browser(frame, source):
 def local_answer(data,question,history):
     from assistant_ai import generate
     prompt="Translate the question into one SQLite SELECT query. Return SQL only. Use the table in the supplied schema. Use English aliases.\n"+question
-    sql=generate(prompt,{"schema":schema(data),"previous":history[-2:]},[],sql_mode=True)
+    sql=generate(prompt,{"schema":schema(data)},[],sql_mode=True)
     return execute(data,sql)
-

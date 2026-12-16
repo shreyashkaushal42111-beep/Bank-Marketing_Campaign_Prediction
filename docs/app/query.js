@@ -20,7 +20,13 @@ self.onmessage=async({data:{table,sql,id}})=>{
  const rows=[];
  while(stmt.step()&&rows.length<=50)rows.push(stmt.get());
  const fmt=v=>v==null?"N/A":typeof v==="number"?v.toLocaleString("en-US",{maximumFractionDigits:4}):String(v).slice(0,160);
- const result=rows.length?[header.join(" | "),...rows.slice(0,50).map(row=>row.map(fmt).join(" | "))].join("\n"):"No matching rows.";
+ let result=rows.length?[header.join(" | "),...rows.slice(0,50).map(row=>row.map(fmt).join(" | "))].join("\n"):"No matching rows.";
+ if(rows.length===1 && header.length===1){
+   const agg=sql.match(/^select\s+(avg|sum|count|min|max)\s*\(\s*["']?([\w*]+)["']?\s*\)\s*(?:as\s+\w+\s+)?from\b/i);
+   const terms={avg:"average",sum:"total",count:"count of",min:"minimum",max:"maximum"};
+   const label=agg?terms[agg[1].toLowerCase()]+" "+(agg[2]==="*"?"rows":agg[2].replaceAll("_"," ")):"result";
+   result=rows[0][0]===null?"No matching value was found.":"The "+label+" is "+fmt(rows[0][0])+".";
+ }
  postMessage({id,answer:result+(rows.length>50?"\nShowing first 50 rows.":"")+"\n\nCalculation\n"+sql});
  }finally{stmt.free()}
  }catch(err){postMessage({id,error:err.message.slice(0,180)})}

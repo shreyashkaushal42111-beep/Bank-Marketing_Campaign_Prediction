@@ -12,7 +12,7 @@ dialog input{width:95%;padding:10px;border:1px solid #bbb;border-radius:8px;marg
 <dialog id="chat"><button style="float:right" id="closeAI">Close</button><button id="clear">Clear chat</button><h2>Campaign assistant</h2>
 <p id="context">Ask about the model and historical results. First message downloads Qwen 0.5B (several hundred MB). Runs on this device. Check answers against the report.</p>
 <div id="log" aria-live="polite"></div>
-<form id="ask"><input required maxlength="600" placeholder="What does lift mean?" aria-label="Ask AI"><button>Send</button></form></dialog>
+<label id="follow" hidden><input style="width:auto" type="checkbox"> Use the previous calculation for this question</label><form id="ask"><input required maxlength="600" placeholder="What does lift mean?" aria-label="Ask AI"><button>Send</button></form></dialog>
 <script>window.csvChannel=crypto.randomUUID()</script>
 <script type="module">
 try{
@@ -27,10 +27,10 @@ mount({entrypoint:"lab.py",files},document.getElementById("root"));
 <script type="module">
 const $=s=>document.querySelector(s), dialog=$("#chat"),form=$("#ask"),log=$("#log");
 $("#openAI").onclick=()=>dialog.showModal();$("#closeAI").onclick=()=>dialog.close();
-let database,ready=false,worker,source="",schema="",pending=null;
+let lastSQL="",database,ready=false,worker,source="",schema="",pending=null;
 const channel=new BroadcastChannel(window.csvChannel),context=$("#context"),initial=context.textContent;
 function reset(){
- log.replaceChildren();
+ log.replaceChildren();lastSQL="";$("#follow").hidden=true;$("#follow input").checked=false;
  if(worker)worker.terminate();
  worker=null;pending=null;
  form.querySelector("input").disabled=false;
@@ -39,7 +39,7 @@ $("#clear").onclick=reset;
 channel.onmessage=({data})=>{
  if(data.startsWith("table:")){
    database?.terminate();ready=false;
-   database=new Worker("query.js");
+   database=new Worker("query.js?v=2");
    database.onmessage=({data})=>{
      if(data.ready){ready=true;return}
      if(!data.id){context.textContent="Unable to read the table. Check the CSV headers.";return}
@@ -58,8 +58,8 @@ channel.onmessage=({data})=>{
  }else if(pending && event.source===source && event.id===pending.id){
    if(event.error && !pending.retried){
      pending.retried=true;
-     worker.postMessage({schema,q:pending.q,repair:event.error});
-   }else pending.finish(event.answer||"I could not verify a calculation. Please specify the columns or clarify your question.");
+     worker.postMessage({schema,q:pending.q,previous:pending.sql,repair:event.error});
+   }else {if(event.answer){lastSQL=pending.sql;$("#follow").hidden=false} pending.finish(event.answer||"I could not verify a calculation. Please specify the columns or clarify your question.");}
  }
 };
 form.onsubmit=e=>{
@@ -68,20 +68,18 @@ form.onsubmit=e=>{
  const show=t=>{line.textContent="You · "+q+"\n"+t;log.scrollTop=log.scrollHeight};
  const finish=text=>{show(text);pending=null;input.disabled=false;if(dialog.open)input.focus()};
  const id=crypto.randomUUID();
- pending={id,q,finish};
- if(!worker)worker=new Worker("analyst.js",{type:"module"});
+ pending={id,q,finish,attempt:0};
+ if(!worker)worker=new Worker("analyst.js?v=2",{type:"module"});
  worker.onmessage=({data})=>{
    if(pending?.id!==id)return;
    if("sql" in data){
      show("Checking the calculation…");
-     if(!ready){finish("Table is loading. Please retry.");return} database.postMessage({id,sql:data.sql});
-     setTimeout(()=>{if(pending?.id===id && !pending.retried){database.terminate();channel.postMessage("table");finish("Query timed out. Try a simpler calculation.")}},15000);
+     if(!ready){finish("Table is loading. Please retry.");return} pending.sql=data.sql;const attempt=++pending.attempt;database.postMessage({id,sql:data.sql});
+     setTimeout(()=>{if(pending?.id===id && pending.attempt===attempt){database.terminate();channel.postMessage("table");finish("Query timed out. Try a simpler calculation.")}},15000);
    }else if(data.answer)finish(data.answer);
    else show(data.text)
  };
  worker.onerror=()=>{worker.terminate();worker=null;finish("Could not load the model. Reload to try again.")};
- show("Starting assistant…");worker.postMessage({q,schema});
+ show("Starting assistant…");worker.postMessage({q,schema,previous:$("#follow input").checked?lastSQL:""});$("#follow input").checked=false;
 };
 </script></body></html>
-
-
