@@ -1,12 +1,16 @@
 # Campaign Lab | Bank marketing
 
-Rank leads before a call and explore how many historical subscribers appear in a limited outreach list.
+CSV dashboard before a call and explore how many historical subscribers appear in a limited outreach list.
 
 [Launch the full Streamlit app](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/app/) · [Quick predictor](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/)
 
-The hosted app runs Streamlit in your browser using Stlite. The first visit downloads the Python runtime. For a quick demo, choose **Rank leads** and **Try the sample CSV** or upload [these three example customers](new_customers.csv). Select a rank to inspect its score and download the results. Use anonymous data.
+The hosted app runs Streamlit in your browser using Stlite. The first visit downloads the Python runtime. For a quick demo, choose **CSV dashboard** and **Try the sample CSV** or upload [these three example customers](new_customers.csv). Select a rank to inspect its score and download the results. Use anonymous data.
 
-**Upload a CSV in Rank leads and choose Ask AI → Open CSV assistant.** Ask in English, Hindi or Hinglish. The hosted chat handles supported calculations directly in SQLite. It uses Qwen2.5 0.5B Instruct for more complex wording. Each answer shows timing and an expandable calculation. Previous calculations are used only when selected. The interface and result labels are in English. Original data values retain their spelling. Inspect the calculation for interpretation errors. Up to 50 output rows are shown. This works with other tables too, while scoring still requires the bank features.
+## Automatic dashboard
+
+Upload a file in the first tab. The app checks every column, reports missing cells and duplicate rows, selects charts based on the available dates, categories and numeric measures, and offers a findings download. No prompt is required. Bank-format files also get lead scores. On larger datasets, the dashboard explores two clusters using K-means and reports numeric associations. These are exploratory patterns. Date summaries include partial periods and duplicate rows remain in the calculations.
+
+**Upload a CSV in CSV dashboard and choose Ask AI → Open CSV assistant.** Ask in English, Hindi or Hinglish. The hosted chat handles supported calculations directly in SQLite. It uses Qwen2.5 0.5B Instruct for more complex wording. Each answer shows timing and an expandable calculation. Previous calculations are used only when selected. The interface and result labels are in English. Original data values retain their spelling. Inspect the calculation for interpretation errors. Up to 50 output rows are shown. This works with other tables too, while scoring still requires the bank features.
 
 The first model-assisted question downloads several hundred MB. Direct calculations skip that download. Rows stay on the device in the hosted app. Replacing or removing the upload resets the conversation. Without a file the assistant uses historical benchmark context. Use anonymized data.
 
@@ -44,11 +48,11 @@ py -m pip install -r requirements.txt
 py -m streamlit run lab.py
 ```
 
-Use Rank leads to download an example input and upload a CSV with the same fields. Keep pdays = -1 for never contacted. Use anonymous data. Run `py campaign.py` and `py -m unittest` to reproduce the benchmark and run tests.
+Use CSV dashboard to download an example input and upload a CSV with the same fields. Keep pdays = -1 for never contacted. Use anonymous data. Run `py campaign.py` and `py -m unittest` to reproduce the benchmark and run tests.
 
 ## New customers and AI explanations
 
-Use New customer for manual entry or Rank leads for a separate CSV. Try new_customers.csv with three synthetic customers absent from bank.csv. No deposit label is required. Uploads are scored without retraining. Keep bank.csv in the project for initial model fitting.
+Use New customer for manual entry or CSV dashboard for a separate CSV. Try new_customers.csv with three synthetic customers absent from bank.csv. No deposit label is required. Uploads are scored without retraining. Keep bank.csv in the project for initial model fitting.
 
 Required columns are age, balance, pdays, previous, job, marital, education, default, housing, loan and poutcome. Use whole numbers for the first four and the historical category names for the rest. Unseen categories are encoded as zeros in their feature group and flagged. Check warnings before interpreting rankings.
 
@@ -56,7 +60,7 @@ Select a rank to see approximate Shapley contributions from 64 randomized featur
 
 ## Shortlists and evaluation
 
-Choose a shortlist size in Rank leads and export the highest-scoring rows. The app flags repeated profiles and missing or repeated IDs when customer_id is supplied. It keeps all rows, so review warnings before using the export.
+Choose a shortlist size in CSV dashboard and export the highest-scoring rows. The app flags repeated profiles and missing or repeated IDs when customer_id is supplied. It keeps all rows, so review warnings before using the export.
 
 For an independent completed campaign, include deposit (yes/no or 1/0) to compare shortlist and overall conversion and measure Brier loss and ROC AUC. Labels never enter prediction. Incomplete labels disable evaluation only. ROC AUC requires both outcomes.
 

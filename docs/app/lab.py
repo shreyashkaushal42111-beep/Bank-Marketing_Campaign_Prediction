@@ -17,7 +17,7 @@ def train():
 
 
 data, (model, winner, scores, metrics, ranks, effects) = train()
-single, upload, plan, audit, chat = st.tabs(["New customer", "Rank leads", "Outreach budget", "Model report", "Ask AI"])
+upload, single, plan, audit, chat = st.tabs(["CSV dashboard", "New customer", "Outreach budget", "Model report", "Ask AI"])
 with plan:
     pct = st.slider("Share of customers to contact (%)", 5, 100, 20, 5)
     top = ranks.head(round(len(ranks)*pct/100))
@@ -64,27 +64,40 @@ with single:
             st.error(str(error))
 from analysis_engine import prepare, connect_browser, local_answer
 from hashlib import sha256
+from dashboard import load_table, render_dashboard
 current = None
 filename = ""
 with upload:
-    st.write("Upload any CSV for analysis. For lead scoring, use the example columns. Optional deposit labels (yes/no) enable evaluation. Use anonymous IDs.")
+    st.write("Upload a CSV to generate insights and charts automatically. Use the example columns for bank lead scoring.")
     st.download_button("Download example CSV", open("new_customers.csv","rb").read(), "example.csv")
-    file = st.file_uploader("Customer CSV", type="csv")
+    file = st.file_uploader("Upload CSV", type="csv")
     if file or st.checkbox("Try the sample CSV"):
         if not file:
             file = "new_customers.csv"
+        filename = getattr(file,"name","new_customers.csv")
+        content = file.getvalue() if hasattr(file,"getvalue") else open(file,"rb").read()
+        df = None
+        warning = None
         try:
-            raw = pd.read_csv(file, sep=None, engine="python", dtype=str)
+            raw = load_table(content)
             current = prepare(raw)
-            filename = getattr(file,"name","new_customers.csv")
-            if not set(FEATURES).issubset({c.lower() for c in current.columns}):
-                st.success(f"Ready for Ask AI · {len(current)} rows")
-                st.dataframe(current.head(100))
-                raise ValueError("Lead scoring requires the example columns. You can still ask questions about this file.")
-            df, unusual = score(raw, model, data)
-            current = prepare(df.sort_index())
-            filename = getattr(file,"name","new_customers.csv")
-            st.success("Ready for Ask AI · " + str(len(df)) + " rows")
+            if set(FEATURES).issubset({c.lower() for c in current.columns}):
+                try:
+                    df, unusual = score(raw, model, data)
+                    current = prepare(df.sort_index())
+                except ValueError as error:
+                    warning = str(error)
+            render_dashboard(current,df is not None)
+            st.caption("Open Ask AI for follow-up analysis of this file.")
+            if warning:
+                st.warning("Lead scoring unavailable. " + warning)
+            if df is None:
+                with st.expander("Preview first 100 rows"):
+                    st.dataframe(current.head(100))
+        except (ValueError, pd.errors.ParserError, UnicodeError) as error:
+            st.error(str(error))
+        if df is not None:
+            st.subheader("Ranked leads")
             if unusual:
                 st.warning("Unseen categories or values outside historical range. Check these fields before using scores — " + ", ".join(unusual))
             limit = st.number_input("Shortlist size", 1, len(df), min(100, len(df)))
@@ -102,8 +115,7 @@ with upload:
             st.download_button("Export full ranking", df.to_csv(index=False), "ranked.csv")
             position = st.number_input("Explain customer at rank",1,len(df),1)
             show_explanation(df.iloc[position-1])
-        except (ValueError, pd.errors.ParserError) as error:
-            st.error(str(error))
+
 
 source = ""
 if current is not None:
@@ -142,7 +154,7 @@ else:
         st.subheader("Ask about the historical test set")
         st.caption(f"Historical benchmark • uses the {pct}% outreach budget. Ask about conversion, lift, important features or model performance.")
 
-        st.caption("Upload a CSV under Rank leads to ask about your own data.")
+        st.caption("Upload a CSV under CSV dashboard to ask about your own data.")
         messages=st.session_state.setdefault("messages",[])
         if st.button("Clear conversation"):
             messages.clear()

@@ -21,7 +21,7 @@ s=s[:s.index("    matrix = Tfidf")] + r"""
 (d/"intelligence.py").write_text(s,encoding="utf8")
 s=Path("lab.py").read_text(encoding="utf-8-sig")
 s=s[:s.index("        mode = st.radio")]+"""
-        st.caption("Upload a CSV under Rank leads to ask about your own data.")
+        st.caption("Upload a CSV under CSV dashboard to ask about your own data.")
         messages=st.session_state.setdefault("messages",[])
         if st.button("Clear conversation"):
             messages.clear()
@@ -36,3 +36,5 @@ s=s[:s.index("        mode = st.radio")]+"""
 """ +s[s.index("with audit:"):]
 (d/"lab.py").write_text(s,encoding="utf8")
 (d/"analysis_engine.py").write_bytes(Path("analysis_engine.py").read_bytes())
+
+(d/"dashboard.py").write_bytes(Path("dashboard.py").read_bytes())
