@@ -1,4 +1,5 @@
 import os
+from hashlib import sha256
 from intelligence import score, explain, answer, review_batch
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 import streamlit as st
@@ -35,7 +36,13 @@ with plan:
     st.line_chart(curve, x_label="Customers contacted (%)", y_label="Fraction reached", color=["#008578","#94a3b8"])
     st.caption(f"Historical test sample of {len(ranks):,} customers • {base:.1%} subscribed. Rankings do not measure the causal effect of calling.")
 def show_explanation(row):
-    base_score, changes = explain(model, row, data)
+    fingerprint=sha256(repr(tuple(row[k] for k in FEATURES)).encode()).hexdigest()
+    cache=st.session_state.setdefault("explanation_cache",{})
+    if fingerprint not in cache:
+        if len(cache)>=12:
+            cache.pop(next(iter(cache)))
+        cache[fingerprint]=explain(model,row,data)
+    base_score,changes=cache[fingerprint]
     st.metric("Subscription score", f"{row.model_score:.1%}")
     st.caption(f"Estimated Shapley contributions in percentage points relative to a {base_score:.1%} background score. These explain model behavior, not causation.")
     st.bar_chart((100*changes).sort_values().rename("Points"), horizontal=True)
@@ -63,7 +70,6 @@ with single:
         except ValueError as error:
             st.error(str(error))
 from analysis_engine import prepare, connect_browser, local_answer
-from hashlib import sha256
 from dashboard import load_table, render_dashboard
 current = None
 filename = ""
@@ -93,7 +99,7 @@ with upload:
             total=len(current)
             current,filters=filter_panel(current,sha256(content).hexdigest())
             base=current
-            marks=chart_panel(base,None) if not base.empty else {}
+            marks=chart_panel() if not base.empty else {}
             layout=analyze(base,df is not None)[1] if marks else None
             if marks:
                 current=apply_marks(base,marks)
@@ -138,7 +144,7 @@ source = ""
 if current is not None and current.empty:
     current=None
 if current is not None:
-    source = filename + " · " + str(len(current)) + " rows · " + sha256(current.to_csv(index=False).encode()).hexdigest()[:12]
+    source = filename + " · " + str(len(current)) + (" row · " if len(current)==1 else " rows · ") + sha256(current.to_csv(index=False).encode()).hexdigest()[:12]
 bridge = connect_browser(current, source)
 if st.session_state.get("csv_source") != source:
     st.session_state.update(csv_source=source, csv_history=[], history=[], messages=[])

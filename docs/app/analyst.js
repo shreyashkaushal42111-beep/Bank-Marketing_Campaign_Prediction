@@ -22,7 +22,7 @@ function interpret(question,schema){
  const simple=words.every(x=>[...ops,...fields.map(f=>f.toLowerCase()),"all","customers","customer","of","the","what","is","for","please","show","me","overall","rows","in","my","csv","file"].includes(x));
  const field=fields.length===1?fields[0]:null;
  if(simple && ops.length===1 && field && /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(field)){
-   return {sql:'SELECT '+operations[ops[0]]+'("'+field+'") FROM customers'};
+   return {normalized,field,sql:'SELECT '+operations[ops[0]]+'("'+field+'") FROM customers'};
  }
  return {normalized,field};
 }

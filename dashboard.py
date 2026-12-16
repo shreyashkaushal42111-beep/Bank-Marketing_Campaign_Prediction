@@ -103,7 +103,7 @@ def analyze(df, scored=False):
         label=("Total " if additive else "Average ")+primary.replace("_"," ")
         value=df[primary].sum() if additive else df[primary].mean()
         if scored:
-            items.append(f"Mean predicted subscription score is {fmt(value)}. Scores of 50% or higher appear in {int((df[primary]>=.5).sum()):,} of {len(df):,} rows. These are estimates.")
+            items.append(f"Mean predicted subscription score is {fmt(value)}. At or above 50%: {int((df[primary]>=.5).sum()):,} of {len(df):,}. These are estimates.")
         else:
             items.append(f"{label} is {fmt(value)}. The median is {fmt(df[primary].median())} across {df[primary].count():,} valid rows.")
     def aggregate(groups):
@@ -181,7 +181,7 @@ def mark_filter(chart, position):
         edges=values.attrs["edges"]
         lo,hi=edges[position:position+2]
         last=position==len(edges)-2
-        return ("bin",key,(lo,hi,last),f"{lo:.8g} ≤ {key} {'≤' if last else '<'} {hi:.8g}")
+        return ("bin",key,(lo,hi,last),f"{lo:.8g} <= {key} {'<=' if last else '<'} {hi:.8g}")
     if kind=="line":
         return ("date",key,label,f"{key} in {label}")
     if title=="Available values by column":
@@ -253,24 +253,27 @@ def chart_changed(widget,slot,chart):
     state.chart_epoch+=1
 
 
-def chart_panel(frame,layout):
+def clear_marks(slot=None):
     import streamlit as st
-    state=st.session_state
-    if "chart_marks" not in state:
-        state.chart_marks={}
-        state.chart_epoch=0
-    marks=dict(state.chart_marks)
+    marks=dict(st.session_state.chart_marks)
+    if slot is None:
+        marks.clear()
+    else:
+        marks.pop(slot,None)
+    st.session_state.chart_marks=marks
+    st.session_state.chart_epoch+=1
+
+
+def chart_panel():
+    import streamlit as st
+    marks=st.session_state.get("chart_marks",{})
     if marks:
         st.caption("CHART SELECTIONS   /   Remove a selection to broaden the results")
         cols=st.columns(min(4,len(marks)+1))
-        for j,(slot,selection) in enumerate(list(marks.items())):
-            if cols[j%len(cols)].button("×  "+selection[-1],key=f"drop_{slot}",width="stretch"):
-                marks.pop(slot)
-                state.chart_epoch+=1
-        if cols[-1].button("Clear chart filters",width="stretch"):
-            marks={}
-            state.chart_epoch+=1
-        state.chart_marks=marks
+        for j,(slot,selection) in enumerate(marks.items()):
+            cols[j%len(cols)].button("×  "+selection[-1],key=f"drop_{slot}",width="stretch",
+                on_click=clear_marks,args=(slot,))
+        cols[-1].button("Clear chart filters",width="stretch",on_click=clear_marks)
     st.caption("Click a bar, histogram bin or data point to filter the dashboard. Click it again to undo. Selections across charts combine.")
     return marks
 

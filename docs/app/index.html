@@ -96,7 +96,7 @@ form.onsubmit=e=>{
  };
  const id=crypto.randomUUID();
  pending={id,q,finish,attempt:0};
- if(!worker)worker=new Worker("analyst.js?v=4",{type:"module"});
+ if(!worker)worker=new Worker("analyst.js?v=5",{type:"module"});
  worker.onmessage=({data})=>{
    if(pending?.id!==id)return;
    if("sql" in data){
