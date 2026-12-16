@@ -39,7 +39,7 @@ $("#clear").onclick=reset;
 channel.onmessage=({data})=>{
  if(data.startsWith("table:")){
    database?.terminate();ready=false;
-   database=new Worker("query.js?v=2");
+   database=new Worker("query.js?v=3");
    database.onmessage=({data})=>{
      if(data.ready){ready=true;return}
      if(!data.id){context.textContent="Unable to read the table. Check the CSV headers.";return}
@@ -69,7 +69,7 @@ form.onsubmit=e=>{
  const finish=text=>{show(text);pending=null;input.disabled=false;if(dialog.open)input.focus()};
  const id=crypto.randomUUID();
  pending={id,q,finish,attempt:0};
- if(!worker)worker=new Worker("analyst.js?v=2",{type:"module"});
+ if(!worker)worker=new Worker("analyst.js?v=3",{type:"module"});
  worker.onmessage=({data})=>{
    if(pending?.id!==id)return;
    if("sql" in data){
@@ -83,3 +83,4 @@ form.onsubmit=e=>{
  show("Starting assistant…");worker.postMessage({q,schema,previous:$("#follow input").checked?lastSQL:""});$("#follow input").checked=false;
 };
 </script></body></html>
+
