@@ -164,20 +164,91 @@ def analyze(df, scored=False):
     return items,charts,summary,missing,dup
 
 
-def render_dashboard(df,scored=False):
+def filter_panel(frame,identity):
+    import streamlit as st
+    numeric,categories,dates,_=profile(frame)
+    if st.session_state.get("active_file")!=identity:
+        st.session_state.active_file=identity
+        st.session_state.filter_rev=st.session_state.get("filter_rev",0)+1
+    with st.container(border=True):
+        heading,clear=st.columns([5,1])
+        heading.markdown("#### Explore your data")
+        if clear.button("Reset filters",width="stretch"):
+            st.session_state.filter_rev+=1
+        prefix=str(st.session_state.filter_rev)+"_"
+        a,b=st.columns(2)
+        selected=a.multiselect("Filter by category",categories,placeholder="Choose fields",key=prefix+"cats") if categories else []
+        nums=[k for k in numeric if frame[k].nunique()>1]
+        ranges=b.multiselect("Filter by range",nums,placeholder="Choose measures",key=prefix+"nums") if nums else []
+        mask=pd.Series(True,index=frame.index)
+        filters=[]
+        for k in selected:
+            options=sorted(frame[k].dropna().unique(),key=str)
+            chosen=st.multiselect(k,options,placeholder="All values",key=prefix+"cat_"+k)
+            if chosen:
+                mask &= frame[k].isin(chosen)
+                filters.append(k+" in "+", ".join(map(str,chosen)))
+        for k in ranges:
+            low,high=float(frame[k].min()),float(frame[k].max())
+            left,right=st.slider(k,low,high,(low,high),step=max((high-low)/500,1e-9),format="%.4f",key=prefix+"range_"+k)
+            if (left,right)!=(low,high):
+                mask &= frame[k].between(left,right)
+                filters.append(f"{k} from {left:,.6g} to {right:,.6g}")
+        for k,d in dates.items():
+            start,end=d.min().date(),d.max().date()
+            if start!=end:
+                pair=st.date_input(k+" range",(start,end),min_value=start,max_value=end,key=prefix+"date_"+k)
+                if len(pair)==2 and pair!=(start,end):
+                    mask &= d.dt.date.between(*pair)
+                    filters.append(f"{k} from {pair[0]} to {pair[1]}")
+        st.caption(f"{mask.sum():,} of {len(frame):,} rows selected  ·  Filters apply to the report, lead rankings and CSV chat.")
+    return frame.loc[mask],filters
+
+
+def style_app():
+    import streamlit as st
+    st.markdown("""<style>
+    .stApp {background:#f3f6fa;color:#142e48}
+    [data-testid="stHeader"]{background:transparent}
+    .block-container{padding-top:3.6rem;max-width:1530px}
+    .lab-head{background:linear-gradient(112deg,#102943,#153f58);color:white;padding:22px 30px;border-radius:14px;margin-bottom:12px;border-left:6px solid #22c3ab}
+    .lab-head b{font:600 11px system-ui;letter-spacing:2.6px;color:#93e2d9}
+    .lab-head h1{color:white;font-size:32px;padding:5px 0 0;letter-spacing:-1px}
+    [data-testid="stVerticalBlockBorderWrapper"],[data-testid="stLayoutWrapper"]>div[style*="border: 1px"]{background:white;border-radius:12px}
+    [data-testid="stMetric"]{background:white;border-radius:12px;padding:15px 18px;border:1px solid #dde6f0;border-top:4px solid #087e79}
+    [data-testid="stMetricValue"]{color:#102943;font-size:1.65rem;font-weight:650}
+    [data-testid="stMetricLabel"]{color:#526982}
+    [data-baseweb="tab-highlight"]{background-color:#008675}
+    [data-baseweb="tab"][aria-selected="true"]{color:#00766a;font-weight:700}
+    [data-testid="stDownloadButton"] button[kind="primary"]{background:#00766a;border-color:#00766a}
+    @media(prefers-color-scheme:dark){.stApp{background:var(--background-color);color:var(--text-color)}[data-testid="stVerticalBlockBorderWrapper"],[data-testid="stLayoutWrapper"]>div[style*="border: 1px"]{background:var(--secondary-background-color)}}
+    </style><div class="lab-head"><b>CAMPAIGN LAB &nbsp; / &nbsp; BUSINESS INTELLIGENCE</b><h1>Campaign analytics</h1></div>""",unsafe_allow_html=True)
+
+
+def render_dashboard(df,scored=False,filename='upload.csv',filters=None,total=None):
     import streamlit as st
     import altair as alt
     items,charts,summary,missing,dup=analyze(df,scored)
-    st.subheader("Your data at a glance")
-    st.caption("Calculated from the full file. Missing values are excluded from individual calculations.")
-    for box,(name,value) in zip(st.columns(4),[
-        ("Rows",f"{len(df):,}"),("CSV columns",len(df.columns)-int(scored)),
-        ("Missing cells",f"{missing:,}"),("Repeated rows",f"{dup:,}")]):
+    from report import build_report
+    active=list(filters or [])
+    active.insert(0,f"{len(df):,} of {total or len(df):,} rows selected")
+    cards=[("Selected rows",f"{len(df):,}"),("CSV columns",str(len(df.columns)-int(scored))),
+           ("Missing cells",f"{missing:,}"),("Repeated rows",f"{dup:,}")]
+    if scored:
+        cards[1]=("Mean model score",f"{df.model_score.mean():.1%}")
+    else:
+        measure=next((k for k in df.select_dtypes(include="number") if ADDITIVE.search(k)),None)
+        if measure and df[measure].count():cards[1]=("Total "+measure,f"{df[measure].sum():,.2f}")
+    if not items:
+        items=["No missing cells or repeated rows were detected in this selection."]
+    title,download=st.columns([3,1])
+    title.subheader("Performance overview")
+    download.download_button("Download PDF report",build_report(filename,active,cards,items,charts),
+        "campaign-report.pdf",mime="application/pdf",type="primary",width="stretch",on_click="ignore")
+    for box,(name,value) in zip(st.columns(4),cards):
         box.metric(name,value)
     with st.container(border=True):
         st.markdown("#### Key findings")
-        if not items:
-            items=[f"The file contains {len(df):,} rows across {len(df.columns)} columns. No missing cells or repeated rows were detected."]
         for item in items:st.text("• "+item)
     for index,(kind,title,values,key) in enumerate(charts):
         if index%2==0:panels=st.columns(2)
@@ -201,10 +272,11 @@ def render_dashboard(df,scored=False):
                     graph=base.mark_bar(color="#4568b1" if kind=="hist" else "#098577",cornerRadiusEnd=3).encode(
                         y=alt.Y("group:N",title=None,sort=alt.SortField(field="order"),axis=alt.Axis(labelLimit=135)),
                         x=alt.X("value:Q",title=None))
-            st.altair_chart(graph.properties(height=230),width="stretch")
+            st.altair_chart(graph.properties(height=245).configure_view(stroke=None).configure_axis(gridColor="#e4eaf1",domain=False,labelFontSize=11).interactive(),width="stretch")
             if kind=="bar":st.caption("Up to 10 categories shown.")
             if kind=="scatter":st.caption("Up to 1,000 points displayed. Correlation uses all complete pairs.")
     with st.expander("Column quality and analysis details"):
         st.dataframe(summary,hide_index=True)
         st.caption("Correlations use up to 24 numeric fields with at least 10 complete pairs. Two-group K-means uses up to 12 varying numeric fields, at least 30 rows and median imputation. Identifier-like fields are excluded from these calculations.")
+    st.download_button("Download filtered CSV",df.to_csv(index=False),"selection.csv",mime="text/csv",on_click="ignore")
     st.download_button("Download findings", "\n\n".join(items), "findings.txt",mime="text/plain")

@@ -6,6 +6,10 @@ CSV dashboard before a call and explore how many historical subscribers appear i
 
 The hosted app runs Streamlit in your browser using Stlite. The first visit downloads the Python runtime. For a quick demo, choose **CSV dashboard** and **Try the sample CSV** or upload [these three example customers](new_customers.csv). Select a rank to inspect its score and download the results. Use anonymous data.
 
+## Interactive dashboard and PDF reports
+
+Use the category and numeric selectors to add filters. Date controls appear for recognized dates. Filters combine with AND across fields and OR within one category. Reset filters returns to the original file. The overview, charts, lead list, and CSV assistant use the selected rows. Outreach budget and Model report remain historical benchmarks. Download PDF report exports the active filters, metrics, insights and charts. Download filtered CSV exports the matching records.
+
 ## Automatic dashboard
 
 Upload a file in the first tab. The app checks every column, reports missing cells and duplicate rows, selects charts based on the available dates, categories and numeric measures, and offers a findings download. No prompt is required. Bank-format files also get lead scores. On larger datasets, the dashboard explores two clusters using K-means and reports numeric associations. These are exploratory patterns. Date summaries include partial periods and duplicate rows remain in the calculations.

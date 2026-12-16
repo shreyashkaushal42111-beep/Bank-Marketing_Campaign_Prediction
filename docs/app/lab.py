@@ -6,8 +6,8 @@ import pandas as pd
 from campaign import evaluate, FEATURES, NUM, CAT
 
 st.set_page_config(page_title="Campaign Lab", layout="wide")
-st.caption("BANK MARKETING   /   PRE-CALL ANALYSIS")
-st.title("Campaign Lab")
+from dashboard import style_app, filter_panel
+style_app()
 
 
 @st.cache_resource
@@ -87,11 +87,19 @@ with upload:
                     current = prepare(df.sort_index())
                 except ValueError as error:
                     warning = str(error)
-            render_dashboard(current,df is not None)
-            st.caption("Open Ask AI for follow-up analysis of this file.")
+            total=len(current)
+            current,filters=filter_panel(current,sha256(content).hexdigest())
+            if current.empty:
+                st.info("No rows match. Adjust your filters or select Reset filters.")
+                df=None
+            else:
+                if df is not None:
+                    df=df[df.index.isin(current.index)]
+                render_dashboard(current,df is not None,filename,filters,total)
+                st.caption("Open Ask AI to explore the selected rows.")
             if warning:
                 st.warning("Lead scoring unavailable. " + warning)
-            if df is None:
+            if df is None and not current.empty:
                 with st.expander("Preview first 100 rows"):
                     st.dataframe(current.head(100))
         except (ValueError, pd.errors.ParserError, UnicodeError) as error:
@@ -118,6 +126,8 @@ with upload:
 
 
 source = ""
+if current is not None and current.empty:
+    current=None
 if current is not None:
     source = filename + " · " + str(len(current)) + " rows · " + sha256(current.to_csv(index=False).encode()).hexdigest()[:12]
 bridge = connect_browser(current, source)

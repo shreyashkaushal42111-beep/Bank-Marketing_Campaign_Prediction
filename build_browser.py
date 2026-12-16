@@ -38,3 +38,5 @@ s=s[:s.index("        mode = st.radio")]+"""
 (d/"analysis_engine.py").write_bytes(Path("analysis_engine.py").read_bytes())
 
 (d/"dashboard.py").write_bytes(Path("dashboard.py").read_bytes())
+
+(d/"report.py").write_bytes(Path("report.py").read_bytes())

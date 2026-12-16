@@ -26,10 +26,10 @@ dialog{max-height:92vh;overflow:auto}
 try{
 const {mount}=await import("https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.js");
 const files={"channel.txt":window.csvChannel};
-await Promise.all(["dashboard.py","analysis_engine.py","lab.py","campaign.py","intelligence.py","model.json","report.json","bank.csv","new_customers.csv"].map(async f=>{
+await Promise.all(["report.py","dashboard.py","analysis_engine.py","lab.py","campaign.py","intelligence.py","model.json","report.json","bank.csv","new_customers.csv"].map(async f=>{
  const r=await fetch(f,{cache:"no-store"});if(!r.ok)throw Error(f);files[f]=await r.text();
 }));
-mount({entrypoint:"lab.py",files},document.getElementById("root"));
+mount({requirements:["reportlab==4.4.9"],entrypoint:"lab.py",files},document.getElementById("root"));
 }catch(e){document.getElementById("root").textContent="Could not load Streamlit. Please reload. "+e}
 </script>
 <script type="module">
