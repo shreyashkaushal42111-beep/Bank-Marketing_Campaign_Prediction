@@ -15,10 +15,21 @@ Which customers are most likely to subscribe to a term deposit? Campaign Lab ran
 
 **[Open the live dashboard](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/app/)** · [Score one customer](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/) · [Download sample CSV](https://raw.githubusercontent.com/shreyashkaushal42111-beep/Bank-Marketing_Campaign_Prediction/main/new_customers.csv)
 
+## Watch the demo
+
+Upload [bank.csv](bank.csv), select **student** on the job chart, then ask the assistant for the average balance by education. The dashboard and chat both use the same 360 selected rows.
+
+[![Campaign Lab demo showing CSV upload, automatic dashboard creation, chart filtering and an AI chat response with a bar chart](assets/campaign-demo.gif)](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/app/)
+
+<details>
+<summary>View full-dataset screenshots</summary>
+
 ![Performance overview showing 11,162 rows, a 47.4% mean model score and no missing cells or repeated rows](assets/screenshots/metrics.jpg)
 ![Average predicted subscription score by job alongside the distribution of customer scores](assets/screenshots/scores.jpg)
 
 *Both screenshots show the full historical [bank.csv](bank.csv). The [held-out benchmark](#model-performance) below measures performance on unseen rows.*
+
+</details>
 
 ## Try it with new customers
 
