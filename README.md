@@ -1,128 +1,135 @@
-# Campaign Lab | Bank marketing
+# Campaign Lab | Bank Marketing Campaign Prediction
 
-CSV dashboard before a call and explore how many historical subscribers appear in a limited outreach list.
+Which customers are most likely to subscribe to a term deposit? Campaign Lab ranks customers **before the first call**, explains individual scores, and turns an uploaded CSV into an interactive dashboard.
 
-[Launch the full Streamlit app](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/app/) · [Quick predictor](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/)
+**[Open the live dashboard](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/app/)** · [Score one customer](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/) · [Download sample CSV](https://raw.githubusercontent.com/shreyashkaushal42111-beep/Bank-Marketing_Campaign_Prediction/main/new_customers.csv)
 
-The hosted app runs Streamlit in your browser using Stlite. The first visit downloads the Python runtime. For a quick demo, choose **CSV dashboard** and **Try the sample CSV** or upload [these three example customers](new_customers.csv). Select a rank to inspect its score and download the results. Use anonymous data.
+![Performance overview showing 11,162 rows, a 47.4% mean model score and no missing cells or repeated rows](assets/screenshots/metrics.jpg)
+![Average predicted subscription score by job alongside the distribution of customer scores](assets/screenshots/scores.jpg)
 
-## Interactive dashboard and PDF reports
+*Both screenshots show the full historical [bank.csv](bank.csv). The [held-out benchmark](#model-performance) below measures performance on unseen rows.*
 
-Click a category bar, histogram bin, line point or scatter point to narrow the CSV dashboard. The selected chart retains its comparison context. Click another chart to intersect selections, click a selected mark to release it or use Clear chart filters. Manual filter changes reset chart selections. The PDF uses only the final selection, including on the chart you clicked.
+## Try it with new customers
 
-Use the category and numeric selectors to add filters. Date controls appear for recognized dates. Filters combine with AND across fields and OR within one category. Reset filters returns to the original file. The overview, charts, lead list, and CSV assistant use the selected rows. Outreach budget and Model report remain historical benchmarks. Download PDF report exports the active filters, metrics, insights and charts. Download filtered CSV exports the matching records.
+1. Open **CSV dashboard** and select **Try the sample CSV** or upload [new_customers.csv](new_customers.csv). The file contains three synthetic customers and no subscription outcomes.
+2. Open **Ranked leads** and select a rank to see which features contributed to the score.
+3. Upload the historical file for a larger example. Select a job bar and watch the KPIs, related charts and findings update together.
+4. Ask **Which education groups have the highest average balance? Show the group sizes too.** Download the filtered CSV or a PDF with charts and findings.
 
-## Automatic dashboard
+The hosted app downloads a Python runtime on first use. For a faster first look, use the single-customer calculator above.
 
-Upload a file in the first tab. The app checks every column, reports missing cells and duplicate rows, selects charts based on the available dates, categories and numeric measures, and offers a findings download. No prompt is required. Bank-format files also get lead scores. On larger datasets, the dashboard explores two clusters using K-means and reports numeric associations. These are exploratory patterns. Date summaries include partial periods and duplicate rows remain in the calculations.
+## Features
 
-**Upload a CSV in CSV dashboard and choose Ask AI → Open CSV assistant.** Ask in English, Hindi or Hinglish. The hosted chat handles supported calculations directly in SQLite. It uses Qwen2.5 0.5B Instruct for more complex wording. Each answer shows timing and an expandable calculation. Previous calculations are used only when selected. The interface and result labels are in English. Original data values retain their spelling. Inspect the calculation for interpretation errors. Up to 50 output rows are shown. This works with other tables too, while scoring still requires the bank features.
+| Workflow | What you can do |
+| --- | --- |
+| Automatic CSV analysis | Inspect missing values, duplicate rows, outliers, correlations and exploratory clusters where supported. |
+| Interactive dashboard | Combine chart selections with category, numeric range and date filters. Reset the selection to return to all rows. |
+| CSV assistant | Ask questions in English, Hindi or Hinglish. Get English answers and charts based on the selected rows. |
+| Campaign scoring | Rank new customers without retraining, inspect approximate Shapley contributions and export a shortlist. |
+| Campaign planning | Explore historical results at different outreach budgets and review global permutation importance in the model report. |
 
-The first model-assisted question downloads several hundred MB. Direct calculations skip that download. Rows stay on the device in the hosted app. Replacing or removing the upload resets the conversation. Without a file the assistant uses historical benchmark context. Use anonymized data.
+### CSV requirements
 
-### Fast analysis and charts
+General analysis works without bank-specific fields. For subscription scores, provide all 11 features using the [example format](new_customers.csv).
 
-Try “Compare average balance by job where age > 30 and loan = no”, “Top 5 cities by total revenue with at least 10 customers”, “Monthly revenue growth” or “Correlation between age and balance”. Monthly trends require ISO dates in a date or timestamp column. Growth compares consecutive months and is unavailable for a zero baseline. Conversion uses valid yes/no or 1/0 deposit outcomes.
+| Field group | Columns |
+| --- | --- |
+| Customer profile | `age`, `job`, `marital`, `education` |
+| Account and loans | `balance`, `default`, `housing`, `loan` |
+| Previous campaigns | `pdays` (−1 if never contacted), `previous`, `poutcome` |
+| Optional | Anonymous `customer_id` and observed `deposit` (`yes`/`no` or `1`/`0`) for evaluation |
 
-The hosted assistant plots group comparisons as bars, time series as lines and numeric relationships as scatter plots. It plots up to 50 result rows and three metrics. Pearson correlation uses all complete numeric pairs returned by the query. Ask for “table only” to skip charts. Verify the generated calculation before relying on an answer.
+Use anonymized records. Only include information available when planning outreach.
 
-To update the browser app after training, run the web export and parity checks below, then run `py build_browser.py` and commit the regenerated docs/app files.
+## Project architecture
 
-## Local generative AI with Ollama
+```mermaid
+flowchart TD
+    A[Historical bank.csv] --> B[Train and validate with scikit-learn]
+    B --> C[Export scoring model and evaluation report]
+    C --> D[Browser app with Stlite and Pyodide]
+    C --> E[Single-customer calculator]
+    F[Uploaded CSV] --> D
+    D --> G[Profile data and score compatible rows]
+    G --> H[Apply filters and chart selections]
+    H --> I[KPIs, charts and findings]
+    H --> J[CSV assistant]
+    H --> K[PDF and CSV downloads]
+    J --> L[Direct analysis or Qwen-assisted SQL]
+    L --> M[Read-only SQLite query]
+```
 
-Install Ollama, start it and run `ollama pull qwen2.5:1.5b`. In the Streamlit Ask AI tab choose Generative chat. Set OLLAMA_MODEL to change the model or OLLAMA_URL to choose a trusted server. The assistant sends recent chat and aggregate test statistics, never the uploaded CSV. Verify generated answers against the report. Quick lookup works without a model server.
+| Component | Source |
+| --- | --- |
+| Training, evaluation and explanations | [campaign.py](campaign.py) · [intelligence.py](intelligence.py) |
+| Streamlit interface and analytics | [lab.py](lab.py) · [dashboard.py](dashboard.py) · [analysis_engine.py](analysis_engine.py) |
+| PDF reports | [report.py](report.py) |
+| Browser assistant and charts | [analyst.js](docs/app/analyst.js) · [query.js](docs/app/query.js) · [charts.js](docs/app/charts.js) |
+| Model export and browser build | [export_web.py](export_web.py) · [build_browser.py](build_browser.py) |
 
-## Docker
+The browser assistant handles common questions directly. More complex requests can use Qwen2.5 0.5B Instruct through Transformers.js in a web worker. The first model download can take several hundred megabytes. Check generated queries and group counts before relying on an answer.
 
-Run `docker build -t campaign .` then `docker run --rm -p 127.0.0.1:8501:8501 --add-host=host.docker.internal:host-gateway -e OLLAMA_URL=http://host.docker.internal:11434 campaign`. Open http://localhost:8501. Chat requires a reachable host Ollama server.
+## Model performance
 
-## MLflow experiments
+**371 of the 447 highest-ranked customers subscribed** in the held-out test set. That is an 83.0% subscription rate against 47.4% overall, or **1.75× lift**. This measures historical ranking quality. It cannot establish how many subscriptions a call caused.
 
-Install `py -m pip install -r requirements-tracking.txt`, run `py track.py` and start `mlflow ui --backend-store-uri sqlite:///campaign.db` in the same directory. Open http://localhost:5000. Runs record the split, winning model, validation scores, test metrics and lift. Set MLFLOW_TRACKING_URI to use an alternate store.
+| Test rows | ROC AUC | Average precision | Brier loss |
+| ---: | ---: | ---: | ---: |
+| 2,233 | 0.727 | 0.739 | 0.206 |
 
-## Verify the web model
+A stratified 60/20/20 split with seed 42 separates training, validation and testing. Each pipeline fits scaling and one-hot encoding on training rows only. Histogram gradient boosting achieved 0.716 validation average precision and logistic regression achieved 0.703.
 
-Run `py export_web.py --check` followed by `node check_web.cjs` before publishing a changed model. The exporter reads scikit-learn 1.9 histogram tree internals. The parity test checks every bank.csv row against Python predictions.
+The pre-call model excludes call duration, current campaign contact count, contact channel and call date. Before operational use, validate on a later campaign, check calibration and review differences across demographic groups. Age and marital status are among the inputs.
 
+For background, see [UCI Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing). The [original notebook](PredictionModel.ipynb) and [legacy app](bank_marketing_app.py) use call duration, so their results address a different prediction task.
 
 ## Run locally
 
-From the extracted project folder with Python 3.13, run
+Use Python 3.13 in a fresh virtual environment.
 
-```powershell
-py -m pip install -r requirements.txt
-py -m streamlit run lab.py
+```bash
+git clone https://github.com/shreyashkaushal42111-beep/Bank-Marketing_Campaign_Prediction.git
+cd Bank-Marketing_Campaign_Prediction
+python -m pip install -r requirements.txt
+python -m streamlit run lab.py
 ```
 
-Use CSV dashboard to download an example input and upload a CSV with the same fields. Keep pdays = -1 for never contacted. Use anonymous data. Run `py campaign.py` and `py -m unittest` to reproduce the benchmark and run tests.
+Open [localhost:8501](http://localhost:8501). Keep `bank.csv` in the project for initial model fitting.
 
-## New customers and AI explanations
+<details>
+<summary>Optional local AI, Docker and experiment tracking</summary>
 
-Use New customer for manual entry or CSV dashboard for a separate CSV. Try new_customers.csv with three synthetic customers absent from bank.csv. No deposit label is required. Uploads are scored without retraining. Keep bank.csv in the project for initial model fitting.
+For generative chat, start Ollama and run `ollama pull qwen2.5:1.5b`. Choose **Generative chat** under **Ask AI**. Configure `OLLAMA_MODEL` and `OLLAMA_URL` as needed. Use a trusted endpoint because prompts may contain data examples and conversation history.
 
-Required columns are age, balance, pdays, previous, job, marital, education, default, housing, loan and poutcome. Use whole numbers for the first four and the historical category names for the rest. Unseen categories are encoded as zeros in their feature group and flagged. Check warnings before interpreting rankings.
-
-Select a rank to see approximate Shapley contributions from 64 randomized feature orderings with historical background rows. Correlated fields may produce unrealistic combinations. Ask AI uses local TF-IDF retrieval over four supported topics and reports historical test metrics only.
-
-## Shortlists and evaluation
-
-Choose a shortlist size in CSV dashboard and export the highest-scoring rows. The app flags repeated profiles and missing or repeated IDs when customer_id is supplied. It keeps all rows, so review warnings before using the export.
-
-For an independent completed campaign, include deposit (yes/no or 1/0) to compare shortlist and overall conversion and measure Brier loss and ROC AUC. Labels never enter prediction. Incomplete labels disable evaluation only. ROC AUC requires both outcomes.
-
-## Benchmark
-
-A stratified 60/20/20 random split (seed 42) separates training, model selection and testing. Each pipeline fits scaling and one-hot encoding on training rows. The model excludes call duration, current campaign count, channel and call date. Previous campaign history must already be known.
-
-| Candidate | Validation average precision |
-|---|---:|
-| Logistic regression | 0.703 |
-| Histogram gradient boosting | 0.716 |
-
-Gradient boosting scored 0.727 ROC AUC, 0.739 average precision and 0.206 Brier loss on 2,233 held-out customers. Of the 447 highest ranked customers, 371 subscribed (83.0% vs 47.4% overall, 1.75x lift).
-
-## Limits
-
-This sample has a high subscription rate. Treat scores as relative rankings. Validate against later campaigns and check calibration before estimating returns. Age and marital status may introduce bias. Audit group outcomes and feature suitability before operational use. A randomized control group would be needed to measure incremental impact.
-
----
-
-## Original experiment (includes call duration)
-# Bank Marketing Campaign Prediction
-
-An educational machine-learning project that uses a Random Forest classifier to predict whether a customer subscribed to a term deposit during a phone campaign.
-
-[View the notebook](PredictionModel.ipynb) · [Browse the dataset](bank.csv) · [Run the Streamlit app](#run-the-streamlit-app)
-
-## Run the Streamlit app
-
-Keep the bundled `bank.csv` alongside `bank_marketing_app.py` and run these commands from the repository directory.
-
-```sh
-python -m pip install streamlit pandas numpy matplotlib seaborn scikit-learn
-python -m streamlit run bank_marketing_app.py
+```bash
+docker build -t campaign .
+docker run --rm -p 127.0.0.1:8501:8501 --add-host=host.docker.internal:host-gateway -e OLLAMA_URL=http://host.docker.internal:11434 campaign
 ```
 
-Open [localhost:8501](http://localhost:8501/). The app has three tabs.
+To compare training runs, launch [MLflow](http://localhost:5000) from the repository root.
 
-- **Prediction** uses the customer and campaign inputs from the sidebar to show an example prediction.
-- **Model Performance** shows the held-out results, including the confusion matrix and feature importances.
-- **Data Explorer** lets you inspect the campaign dataset.
+```bash
+python -m pip install -r requirements-tracking.txt
+python track.py
+mlflow ui --backend-store-uri sqlite:///campaign.db
+```
 
-## Reproduce the notebook
+</details>
 
-Install JupyterLab with `python -m pip install jupyterlab`, open [`PredictionModel.ipynb`](PredictionModel.ipynb), and run its cells from top to bottom. It uses the dependencies installed above and reads the bundled CSV.
+<details>
+<summary>Tests and browser build</summary>
 
-The CSV contains 11,162 records and 17 columns, including the `deposit` target. The notebook one-hot encodes the categorical features and uses a stratified 80/20 split with random seed 42. Its saved output records 86.07% accuracy, 0.83 precision and 0.89 recall for the positive class, and 0.86 positive-class F1 on 2,233 held-out records.
+Use Node.js 24 for the JavaScript checks. The parity test compares browser scores with Python predictions across the entire historical CSV.
 
-The dataset includes `duration`, the length of the current call. That value is available only after the call. To evaluate an outreach-prioritization model, exclude `duration` and use features available before the call.
+```bash
+python -m unittest
+python check_streamlit.py
+node test_language.cjs
+node test_analytics.cjs
+python export_web.py --check
+node check_web.cjs
+```
 
-## Repository files
+After changing the model, regenerate the export with `python export_web.py` and rebuild the hosted app with `python build_browser.py`. Repeat the checks before publishing.
 
-| File | Purpose |
-| --- | --- |
-| [`PredictionModel.ipynb`](PredictionModel.ipynb) | Walkthrough of data inspection, encoding, training, and evaluation. |
-| [`bank_marketing_app.py`](bank_marketing_app.py) | Streamlit demo for predictions and inspecting results. |
-| [`bank.csv`](bank.csv) | Campaign records used by both entry points. |
-
-Dataset reference: [UCI Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing).
+</details>
