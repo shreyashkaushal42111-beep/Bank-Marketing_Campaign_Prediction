@@ -1,3 +1,14 @@
+[![Campaign Lab — Bank Marketing Prediction](assets/campaign-lab.jpg)](https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/app/)
+
+<p align="center">
+  <a href="https://shreyashkaushal42111-beep.github.io/Bank-Marketing_Campaign_Prediction/app/"><img alt="Open live demo" src="https://img.shields.io/badge/Live_Demo-008578?style=flat-square&amp;logo=streamlit&amp;logoColor=white"></a>
+  <a href="https://github.com/shreyashkaushal42111-beep/Bank-Marketing_Campaign_Prediction/actions/workflows/container.yml"><img alt="Container and JavaScript tests" src="https://img.shields.io/github/actions/workflow/status/shreyashkaushal42111-beep/Bank-Marketing_Campaign_Prediction/container.yml?branch=main&amp;style=flat-square&amp;label=CI&amp;logo=githubactions&amp;logoColor=white"></a>
+  <a href="#run-locally"><img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white"></a>
+  <a href="lab.py"><img alt="Streamlit app" src="https://img.shields.io/badge/Streamlit-C83E49?style=flat-square&amp;logo=streamlit&amp;logoColor=white"></a>
+  <a href="#model-performance"><img alt="scikit-learn 1.9.0" src="https://img.shields.io/badge/scikit--learn-1.9.0-096883?style=flat-square&amp;logo=scikitlearn&amp;logoColor=white"></a>
+  <a href="Dockerfile"><img alt="Docker" src="https://img.shields.io/badge/Docker-1965B3?style=flat-square&amp;logo=docker&amp;logoColor=white"></a>
+</p>
+
 # Campaign Lab | Bank Marketing Campaign Prediction
 
 Which customers are most likely to subscribe to a term deposit? Campaign Lab ranks customers **before the first call**, explains individual scores, and turns an uploaded CSV into an interactive dashboard.
