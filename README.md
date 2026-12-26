@@ -19,6 +19,10 @@ Which customers are most likely to subscribe to a term deposit? Campaign Lab ran
 
 The 11 slides cover the campaign objective, interactive dashboard, AI assistant, system architecture and model results on unseen customers.
 
+**[Download the detailed project report (PDF, 13 pages)](https://github.com/shreyashkaushal42111-beep/Bank-Marketing_Campaign_Prediction/raw/refs/heads/main/assets/Campaign-Lab-Project-Report.pdf)**
+
+The report explains the training data, model selection and test results. It compares seven outreach budgets, checks predicted scores against actual subscription rates and walks through a customer ranking.
+
 ## Watch the demo
 
 Upload [bank.csv](bank.csv), select **student** on the job chart, then ask the assistant for the average balance by education. The dashboard and chat both use the same 360 selected rows.
