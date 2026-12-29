@@ -2,8 +2,8 @@
 <title>Campaign Lab | Streamlit</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.css">
 <style>
-#openAI,dialog button{background:#075c50;color:white;border:0;border-radius:20px;padding:12px 20px;cursor:pointer;font:600 15px system-ui}
-#openAI{position:fixed;right:16px;bottom:12px;z-index:99999}
+#openChat,dialog button{background:#075c50;color:white;border:0;border-radius:20px;padding:12px 20px;cursor:pointer;font:600 15px system-ui}
+#openChat{position:fixed;right:16px;bottom:12px;z-index:99999}
 dialog{width:min(640px,86vw);border:1px solid #ddd;border-radius:18px;padding:24px;font:16px/1.5 system-ui;color:#132e29}dialog::backdrop{background:#102e2955}
 dialog input{width:95%;padding:10px;border:1px solid #bbb;border-radius:8px;margin:12px 0}#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:48vh;overflow:auto}#loading{padding:6vw;font:18px system-ui}
 .visual{background:#f4faf8;padding:14px;border-radius:12px;margin:10px 0;white-space:normal}
@@ -16,8 +16,8 @@ dialog input{width:95%;padding:10px;border:1px solid #bbb;border-radius:8px;marg
 dialog{max-height:92vh;overflow:auto}
 </style><script src="charts.js?v=4"></script></head><body>
 <div id="root"><div id="loading">Loading Campaign Lab… The first visit downloads Python and Streamlit. Please keep this tab open.</div></div>
-<button id="openAI">AI chat</button>
-<dialog id="chat"><button style="float:right" id="closeAI">Close</button><button id="clear">Clear chat</button><h2>Campaign assistant</h2>
+<button id="openChat">AI chat</button>
+<dialog id="chat"><button style="float:right" id="closeChat">Close</button><button id="clear">Clear chat</button><h2>Campaign assistant</h2>
 <p id="context">Ask about the model and historical results. First message downloads Qwen 0.5B (several hundred MB). Runs on this device. Check answers against the report.</p>
 <div id="log" aria-live="polite"></div>
 <label id="follow" hidden><input style="width:auto" type="checkbox"> Use the previous calculation for this question</label><form id="ask"><input required maxlength="600" placeholder="What does lift mean?" aria-label="Ask AI"><button>Send</button></form></dialog>
@@ -34,7 +34,7 @@ mount({requirements:["reportlab==4.4.9"],entrypoint:"lab.py",files},document.get
 </script>
 <script type="module">
 const $=s=>document.querySelector(s), dialog=$("#chat"),form=$("#ask"),log=$("#log");
-$("#openAI").onclick=()=>dialog.showModal();$("#closeAI").onclick=()=>dialog.close();
+$("#openChat").onclick=()=>dialog.showModal();$("#closeChat").onclick=()=>dialog.close();
 let lastSQL="",database,ready=false,worker,source="",schema="",pending=null;
 const channel=new BroadcastChannel(window.csvChannel),context=$("#context"),initial=context.textContent;
 function reset(){
